@@ -12,10 +12,10 @@
 let
   extensions = pkgs.callPackage ../packages/ojuny-calamares-extensions {
     templatePath = inputs.ojuny-template.outPath;
-    prepareRepo = (inputs.ojuny-template.packages.${pkgs.system} or { }).prepare-repo or null;
+    prepareRepo = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).prepare-repo or null;
     regenerateHardware =
-      (inputs.ojuny-template.packages.${pkgs.system} or { }).regenerate-hardware or null;
-    bootorder = (inputs.ojuny-template.packages.${pkgs.system} or { }).ojuny-bootorder or null;
+      (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).regenerate-hardware or null;
+    bootorder = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).ojuny-bootorder or null;
     mkpasswd = pkgs.mkpasswd;
     offline = true;
   };
@@ -154,17 +154,17 @@ in
       categories = [ "System" ];
       terminal = false;
     })
-    inputs.ojuny-template.packages.${pkgs.system}.nix-settings-gui
-    inputs.ojuny-template.packages.${pkgs.system}.ojuny-welcome
-    inputs.ojuny-template.packages.${pkgs.system}.nix-regedit
-    inputs.ojuny-template.packages.${pkgs.system}.nix-shell-gui
-    inputs.ojuny-template.packages.${pkgs.system}.simple-nix-update-gui
-    inputs.ojuny-template.packages.${pkgs.system}.simple-nix-update-gui-daemon
-    inputs.ojuny-template.packages.${pkgs.system}.ojuny-cli
-    inputs.ojuny-template.packages.${pkgs.system}.ojuny-patches-cli
-    inputs.ojuny-template.packages.${pkgs.system}.mango
-    inputs.ojuny-template.packages.${pkgs.system}.dux
-    inputs.ojuny-template.packages.${pkgs.system}.dms-greeter
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.nix-settings-gui
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.ojuny-welcome
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.nix-regedit
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.nix-shell-gui
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.simple-nix-update-gui
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.simple-nix-update-gui-daemon
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.ojuny-cli
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.ojuny-patches-cli
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.mango
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.dux
+    inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.dms-greeter
     pkgs.cryptsetup
     pkgs.glibcLocales
     pkgs.mkpasswd

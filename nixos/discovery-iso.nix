@@ -11,10 +11,10 @@ let
   extensions =
     (pkgs.callPackage ../packages/ojuny-calamares-extensions {
       templatePath = inputs.ojuny-template.outPath;
-      prepareRepo = (inputs.ojuny-template.packages.${pkgs.system} or { }).prepare-repo or null;
+      prepareRepo = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).prepare-repo or null;
       regenerateHardware =
-        (inputs.ojuny-template.packages.${pkgs.system} or { }).regenerate-hardware or null;
-      bootorder = (inputs.ojuny-template.packages.${pkgs.system} or { }).ojuny-bootorder or null;
+        (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).regenerate-hardware or null;
+      bootorder = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).ojuny-bootorder or null;
       mkpasswd = pkgs.mkpasswd;
     }).overrideAttrs
       (previous: {
@@ -130,9 +130,9 @@ in
 
   desktop.ojuny.defaultApps = lib.mkForce [
     pkgs.ghostty
-    inputs.ojuny-template.inputs.ojuny-desktop.inputs.dux-gop.packages.${pkgs.system}.default
-    inputs.ojuny-template.inputs.ojuny-desktop.inputs.dux-search.packages.${pkgs.system}.default
-    inputs.ojuny-template.inputs.ojuny-desktop.packages.${pkgs.system}.ojuny-WinMenu
+    inputs.ojuny-template.inputs.ojuny-desktop.inputs.dux-gop.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.ojuny-template.inputs.ojuny-desktop.inputs.dux-search.packages.${pkgs.stdenv.hostPlatform.system}.default
+    inputs.ojuny-template.inputs.ojuny-desktop.packages.${pkgs.stdenv.hostPlatform.system}.ojuny-WinMenu
   ];
 
   fonts.enableDefaultFonts = lib.mkForce false;
