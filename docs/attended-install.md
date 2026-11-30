@@ -13,8 +13,11 @@ This file records results for the three attended Calamares ISOs: main
 The Calamares sequence is: welcome, template, locale, keyboard, users, git
 origin, partition, summary, install, finished.
 
-- The template page owns bundled versus prepared, template URL, token, branch
-  and the host detection explanation.
+- The template page owns bundled versus custom, template URL, token, branch
+  and the new user, hostname and hardware explanation. A custom install is the
+  buddy-link flow: paste a repository link, keep that setup, and get your own
+  user, hostname and hardware. The installer writes those into the clone; the
+  clone does not need to arrive pre-configured for this machine.
 - The git origin page owns git init, origin URL, token, the credential-helper
   note, the commit author and the no-origin choice.
 - The summary page only recaps the account, hostname, bootloader, disk and the
@@ -39,7 +42,7 @@ origin, partition, summary, install, finished.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves
   the Windows ESP unassigned. systemd-boot, rEFInd, the kernels, the initrds and
   the recovery UKI live on the ojuny ESP.
-- A prepared clone or git setup failure stops the install with a blocking error.
+- A custom clone or git setup failure stops the install with a blocking error.
   The error asks the user to close and reopen the installer from the `Install
   Ojuny` entry, return to the template or origin page, correct the details and
   retry. It is not a warning that lets the install finish.
@@ -114,7 +117,13 @@ already present in the live store is copied into the target store instead of
 being built again. Signature checks are disabled for that local substituter;
 `cache.nixos.org` remains in the substituter list. The custom
 `nom-cache-discovery` fork is prebuilt with the other Ojuny packages, so the
-base template does not rebuild it on the target.
+base template does not rebuild it on the target. In custom mode the prebuild
+and offline preload lists are filtered against the evaluated target closure.
+Shared prebuilt Ojuny packages are copied; only paths the custom system does
+not contain are dropped. When an offline custom install cannot evaluate the
+target closure, it copies the flake inputs and keeps the live ISO store as the
+substituter. A custom template that needs paths absent from the live store still
+needs network or a cache.
 
 Before the build starts, and before the offline preload, the guard checks:
 
@@ -147,9 +156,9 @@ pending.
 | Bundled template, no origin | main | Pending | Not run |
 | Bundled template, no origin | discovery | Pending | Not run |
 | Bundled template, no origin | offline | Pending | Not run |
-| Prepared template from a local git repository | main | Pending | Not run |
-| Prepared template over HTTPS with a token | main | Pending | Not run |
-| Prepared template over SSH | main | Pending | Not run |
+| Custom template from a local git repository | main | Pending | Not run |
+| Custom template over HTTPS with a token | main | Pending | Not run |
+| Custom template over SSH | main | Pending | Not run |
 | Git origin over HTTPS with a token | main | Pending | Not run |
 | Git origin over SSH | main | Pending | Not run |
 | No origin | main | Pending | Not run |
@@ -158,7 +167,7 @@ pending.
 
 Both scripts are written and are not run in this pass.
 
-- `scripts/test-prepared-install.sh` boots the attended ISO, clones a prepared
+- `scripts/test-custom-install.sh` boots the attended ISO, clones a custom
   template, and checks the installed disk.
 - `scripts/test-git-presetup-install.sh` boots the attended ISO, uses the
   bundled template, and checks the initial commit and the optional origin.
@@ -169,7 +178,7 @@ operator completes the Calamares pages and powers off. The script then connects
 the disk with `qemu-nbd`, mounts the root partition read-only and runs the
 assertions.
 
-Prepared-mode assertions:
+Custom-mode assertions:
 
 - `/home/<user>/repos/nix-flake` exists and is a git repository.
 - `git remote get-url origin` matches the template URL.
@@ -194,12 +203,12 @@ and the Calamares log. Copy it off the machine after a run.
 
 ## Failure cases to exercise by hand
 
-- Prepared mode with a bad URL stops before `nixos-install` and shows the clone
+- Custom mode with a bad URL stops before `nixos-install` and shows the clone
   error.
-- Prepared mode with a bad branch stops at the clone and names the branch.
-- A prepared repository without a `nixosConfigurations.<host>` module stops with the
-  host detection error.
-- Prepared mode with a bad HTTPS token stops at the clone.
+- Custom mode with a bad branch stops at the clone and names the branch.
+- A custom template without host or user modules is prepared by the installer;
+  a preparation application that fails stops at the preparation step.
+- Custom mode with a bad HTTPS token stops at the clone.
 - A git origin failure after install stops and names the git setup step.
 - Non-fatal optional edits still warn and continue; they are not treated as
   install failures.
@@ -212,9 +221,9 @@ here.
 
 | item | done | tested |
 | --- | --- | --- |
-| main ISO - prepared template | yes (theoretically) | no |
-| discovery ISO - prepared template | yes (theoretically) | no |
-| offline ISO - prepared template (default system installs without network; see [README](../README.md#requirements)) | yes (theoretically) | no |
+| main ISO - custom template | yes (theoretically) | no |
+| discovery ISO - custom template | yes (theoretically) | no |
+| offline ISO - custom template (default system installs without network; see [README](../README.md#requirements)) | yes (theoretically) | no |
 | main ISO - git origin (HTTPS token) | yes (theoretically) | no |
 | main ISO - git origin (SSH) | yes (theoretically) | no |
 | main ISO - no origin | yes | no |

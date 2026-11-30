@@ -19,7 +19,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flake_structure
 from install_guard import GuardFailure, ResourceGuard, estimate_install_bytes, signal_tree
-from install_progress import InstallProgress, measure_closure_items, measure_realized_items
+from install_progress import (
+    InstallProgress,
+    filter_store_paths,
+    measure_closure,
+    measure_realized_items,
+)
 
 
 def pretty_name():
@@ -847,7 +852,7 @@ def run_script(path, args):
     run_command([cmd("pkexec"), path] + args)
 
 
-def clone_prepared(url, token, branch, clone):
+def clone_custom(url, token, branch, clone):
     git = cmd("git")
     if os.path.exists(clone):
         run_command([cmd("pkexec"), cmd("rm"), "-rf", clone])
@@ -890,13 +895,51 @@ def clone_prepared(url, token, branch, clone):
         run_command([cmd("pkexec"), git] + clone_args)
 
 
-def prepared_hostname(clone):
-    host = flake_structure.preferred_host(clone)
-    if not host:
-        raise RuntimeError(
-            "could not find a nixosConfigurations host in the prepared repository"
-        )
-    return host
+def chown_tree(path):
+    run_command(
+        [
+            cmd("pkexec"),
+            cmd("chown"),
+            "-R",
+            "{}:{}".format(os.getuid(), os.getgid()),
+            path,
+        ]
+    )
+
+
+def install_system():
+    return "{}-linux".format(os.uname().machine)
+
+
+def flake_app_program(clone, name):
+    try:
+        return run_command_output(
+            [
+                cmd("nix"),
+                "--extra-experimental-features",
+                "nix-command flakes",
+                "eval",
+                "--raw",
+                "{}#apps.{}.{}.program".format(clone, install_system(), name),
+            ]
+        ).strip()
+    except RuntimeError:
+        return ""
+
+
+def run_flake_app(clone, name, args):
+    run_command(
+        [
+            cmd("pkexec"),
+            cmd("nix"),
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "run",
+            "{}#{}".format(clone, name),
+            "--",
+        ]
+        + args
+    )
 
 
 def write_credentials(cred_path, url, token):
@@ -1080,6 +1123,26 @@ def sanitize_hardware_module(staging):
     write_file(path, "\n".join(kept) + "\n")
 
 
+def ensure_hardware_imports(staging):
+    imports = [
+        name
+        for name in (
+            "system-configuration",
+            "users",
+            "system-hardware",
+            "system-bootloader",
+            "system-hardware-quirks",
+        )
+        if flake_structure.find_modules(staging, name)
+    ]
+    flake_structure.ensure_imports(
+        staging,
+        imports,
+        interactive=False,
+        fallback_rel="modules/00-imports.nix",
+    )
+
+
 def hardware_script_args(clone, root, firmware, device, extra_file):
     args = ["--root", clone, "--target-root", root]
     if firmware:
@@ -1115,14 +1178,35 @@ def prebuild_paths():
         return [line.strip() for line in handle if line.strip()]
 
 
+def read_paths(name):
+    if not os.path.exists(name):
+        return []
+    with open(name) as handle:
+        return [line.strip() for line in handle if line.strip()]
+
+
 def preload_paths():
-    paths = []
-    for name in ("/etc/ojuny/flake-inputs", "/etc/ojuny/target-toplevels"):
-        if not os.path.exists(name):
-            continue
-        with open(name) as handle:
-            paths += [line.strip() for line in handle if line.strip()]
-    return paths
+    return read_paths("/etc/ojuny/flake-inputs") + read_paths(
+        "/etc/ojuny/target-toplevels"
+    )
+
+
+def bootorder_invocation(command, env_vars, custom):
+    if not custom:
+        return command
+    return (
+        [command[0], cmd("env")]
+        + ["{}={}".format(key, value) for key, value in env_vars.items()]
+        + command[1:]
+    )
+
+
+def target_closure_paths(path):
+    return [
+        line.strip()
+        for line in run_command_output([cmd("nix-store"), "-qR", path]).splitlines()
+        if line.strip()
+    ]
 
 
 def preload_store_paths(root, paths, progress, start, end):
@@ -1358,80 +1442,80 @@ def install():
 
     phase("preparing template and hardware")
     set_status("preparing template", 0.02)
-    if mode == "prepared":
-        if not template_url:
-            raise RuntimeError("a prepared template repository URL is required")
-        if not regenerate_hardware:
-            raise RuntimeError(
-                "the template input does not provide regenerate-hardware"
-            )
+    custom = mode == "custom"
 
+    if custom:
+        if not template_url:
+            raise RuntimeError("a custom template repository URL is required")
         try:
             run_step(
-                "cloning the prepared template",
+                "cloning the custom template",
                 0.02,
-                lambda: clone_prepared(
+                lambda: clone_custom(
                     template_url, template_token, template_branch, staging
                 ),
             )
         except Exception as error:
             raise RuntimeError(
-                "could not clone the prepared template repository {url}: {error}\n"
+                "could not clone the custom template repository {url}: {error}\n"
                 "The install stopped. Close and reopen the installer from the "
                 "Install Ojuny entry, return to the Ojuny template page, correct "
                 "the URL, token or branch, and retry.".format(
                     url=template_url, error=error
                 )
             )
-
         capture_template_identity(sanitize_template_source(template_url), staging)
-
-        try:
-            hostname = prepared_hostname(staging)
-        except Exception as error:
-            raise RuntimeError(
-                "could not read the hostname from the prepared repository: {error}\n"
-                "The repository must contain a nixosConfigurations entry. The install stopped. Close and reopen "
-                "the installer from the Install Ojuny entry, return to the Ojuny "
-                "template page, correct the repository, and retry.".format(
-                    error=error
-                )
-            )
-
+        chown_tree(staging)
+    elif prepare_repo:
+        prepare_args = [
+            "--root",
+            staging,
+            "--template",
+            template_path,
+            "--username",
+            username,
+            "--fullname",
+            fullname,
+            "--hashed-password",
+            hashed_password,
+            "--shell",
+            shell,
+            "--hostname",
+            hostname,
+            "--state-version",
+            version,
+            "--clone-relative",
+            clone_relative,
+            "--force",
+            "--non-interactive",
+        ]
+        if timezone:
+            prepare_args += ["--timezone", timezone]
+        if locale:
+            prepare_args += ["--locale", locale]
+        if keymap:
+            prepare_args += ["--keymap", keymap]
         run_step(
-            "preparing template hardware",
-            0.08,
-            lambda: run_script(
-                regenerate_hardware,
-                hardware_script_args(staging, root, firmware, device, extra_file),
-            ),
+            "preparing template user",
+            0.02,
+            lambda: run_script(prepare_repo, prepare_args),
         )
-        note_step("preparing template host", 0.14)
-        git = cmd("git")
-        run_command([cmd("pkexec"), git, "-C", staging, "add", "-A"])
-        run_command(
-            [
-                cmd("pkexec"),
-                git,
-                "-C",
-                staging,
-                "-c",
-                "user.name=Ojuny Installer",
-                "-c",
-                "user.email=installer@ojuny.local",
-                "commit",
-                "-qm",
-                "Regenerate hardware for this machine",
-                "--allow-empty",
-            ]
-        )
+        capture_template_identity(template_path, template_path)
+        chown_tree(staging)
     else:
-        if prepare_repo:
+        note_step("preparing template source", 0.02)
+        run_command([cmd("pkexec"), cmd("cp"), "-a", template_path, staging])
+        run_command([cmd("pkexec"), cmd("chmod"), "-R", "u+w", staging])
+        chown_tree(staging)
+        capture_template_identity(template_path, template_path)
+
+    if custom:
+        custom_prepare = flake_app_program(staging, "prepare-repo")
+        custom_hardware = flake_app_program(staging, "regenerate-hardware")
+        if custom_prepare:
             prepare_args = [
                 "--root",
                 staging,
-                "--template",
-                template_path,
                 "--username",
                 username,
                 "--fullname",
@@ -1456,19 +1540,73 @@ def install():
             if keymap:
                 prepare_args += ["--keymap", keymap]
             run_step(
-                "preparing template user",
-                0.02,
-                lambda: run_script(prepare_repo, prepare_args),
+                "preparing custom template user",
+                0.04,
+                lambda: run_flake_app(staging, "prepare-repo", prepare_args),
             )
-            capture_template_identity(template_path, template_path)
-
+            chown_tree(staging)
+            if custom_hardware:
+                run_step(
+                    "preparing custom template hardware",
+                    0.08,
+                    lambda: run_flake_app(
+                        staging,
+                        "regenerate-hardware",
+                        hardware_script_args(
+                            staging, root, firmware, device, extra_file
+                        ),
+                    ),
+                )
+                chown_tree(staging)
+            else:
+                hardware = run_step(
+                    "preparing custom template hardware",
+                    0.08,
+                    lambda: generate_hardware(root),
+                )
+                note_step("preparing custom template host", 0.12)
+                flake_structure.ensure_hardware(
+                    staging,
+                    hardware_module(hardware, firmware, device, extra_lines),
+                    interactive=False,
+                    fallback_rel="modules/00-hardware.nix",
+                )
+        else:
+            hardware = run_step(
+                "preparing custom template hardware",
+                0.06,
+                lambda: generate_hardware(root),
+            )
+            run_step(
+                "preparing custom template user",
+                0.10,
+                lambda: configure_template(
+                    staging,
+                    runtime_clone,
+                    hostname,
+                    username,
+                    fullname,
+                    hashed_password,
+                    shell,
+                    version,
+                    hardware,
+                    firmware,
+                    device,
+                    extra_lines,
+                ),
+            )
+            note_step("preparing custom template host", 0.14)
+    else:
+        if prepare_repo:
             if regenerate_hardware:
                 run_step(
                     "preparing template hardware",
                     0.08,
                     lambda: run_script(
                         regenerate_hardware,
-                        hardware_script_args(staging, root, firmware, device, extra_file),
+                        hardware_script_args(
+                            staging, root, firmware, device, extra_file
+                        ),
                     ),
                 )
             else:
@@ -1484,18 +1622,8 @@ def install():
                     interactive=False,
                     fallback_rel="modules/00-hardware.nix",
                 )
-            sanitize_hardware_module(staging)
-            run_step(
-                "collecting hardware facts",
-                0.14,
-                lambda: generate_facter(staging),
-            )
+            chown_tree(staging)
         else:
-            note_step("preparing template source", 0.02)
-            run_command([cmd("pkexec"), cmd("cp"), "-a", template_path, staging])
-            run_command([cmd("pkexec"), cmd("chmod"), "-R", "u+w", staging])
-            capture_template_identity(template_path, template_path)
-
             hardware = run_step(
                 "preparing template hardware",
                 0.06,
@@ -1520,12 +1648,50 @@ def install():
                 ),
             )
             note_step("preparing template host", 0.14)
-            sanitize_hardware_module(staging)
-            run_step(
-                "collecting hardware facts",
-                0.16,
-                lambda: generate_facter(staging),
-            )
+
+    ensure_hardware_imports(staging)
+    sanitize_hardware_module(staging)
+    run_step(
+        "collecting hardware facts",
+        0.16,
+        lambda: generate_facter(staging),
+    )
+
+    if custom:
+        git = cmd("git")
+        run_command([cmd("pkexec"), git, "-C", staging, "add", "-A"])
+        run_command(
+            [
+                cmd("pkexec"),
+                git,
+                "-C",
+                staging,
+                "-c",
+                "user.name=Ojuny Installer",
+                "-c",
+                "user.email=installer@ojuny.local",
+                "commit",
+                "-qm",
+                "Prepare the custom template for this machine",
+                "--allow-empty",
+            ]
+        )
+
+    custom_bootorder = False
+    bootorder_command = None
+    if custom and flake_app_program(staging, "ojuny-bootorder"):
+        custom_bootorder = True
+        bootorder_command = [
+            cmd("pkexec"),
+            cmd("nix"),
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "run",
+            "{}#ojuny-bootorder".format(staging),
+            "--",
+        ]
+    elif bootorder:
+        bootorder_command = [bootorder]
 
     multiboot = multiboot_needed(partitions)
     append_log(
@@ -1539,21 +1705,35 @@ def install():
 
     libcalamares.job.setprogress(PROGRESS_COPY_START)
     offline_mode = os.path.exists("/etc/ojuny/offline")
-    preload = preload_paths() if offline_mode else []
     phase("counting install items")
     set_status(
         "counting install items (this can take a few minutes)", PROGRESS_COPY_START
     )
+    required = set()
     total_items = 0
+    try:
+        total_items, required = measure_closure(
+            run_command_output, root, staging, hostname, env=proxy_env(scratch)
+        )
+    except Exception as error:
+        append_log("could not evaluate the target closure: {}".format(error))
+    preload = []
     if offline_mode:
-        total_items = len(set(preload))
-    else:
-        try:
-            total_items = measure_closure_items(
-                run_command_output, root, staging, hostname, env=proxy_env(scratch)
+        flake_inputs = read_paths("/etc/ojuny/flake-inputs")
+        target_preloads = read_paths("/etc/ojuny/target-toplevels")
+        if required:
+            target_preloads = filter_store_paths(
+                target_preloads,
+                required,
+                closure=target_closure_paths,
             )
-        except Exception:
-            total_items = 0
+        else:
+            append_log(
+                "target closure unavailable offline; the live store remains the substituter"
+            )
+            target_preloads = []
+        preload = flake_inputs + target_preloads
+        total_items = len(set(preload))
     append_log("install items={}".format(total_items))
     guard = ResourceGuard(root)
     try:
@@ -1572,7 +1752,9 @@ def install():
             root, preload, copy_progress, PROGRESS_COPY_START, PROGRESS_COPY_END
         )
     else:
-        prebuild = prebuild_paths()
+        prebuild = filter_store_paths(
+            prebuild_paths(), required, closure=target_closure_paths
+        )
         if prebuild:
             phase("preloading source-built packages")
             preload_store_paths(
@@ -1585,12 +1767,13 @@ def install():
     libcalamares.job.setprogress(PROGRESS_ITEMS_START)
 
     previous_boot = None
-    if bootorder:
+    if bootorder_command:
         handle, previous_boot = tempfile.mkstemp(prefix="ojuny-bootorder-", suffix=".txt")
         os.close(handle)
+        snapshot_env = {"OJUNY_BOOTORDER_MODE": "snapshot"}
         snapshot = subprocess.run(
-            [bootorder],
-            env=dict(os.environ, OJUNY_BOOTORDER_MODE="snapshot"),
+            bootorder_invocation(bootorder_command, snapshot_env, custom_bootorder),
+            env=dict(os.environ, **snapshot_env),
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -1718,17 +1901,19 @@ def install():
 
     phase("nixos-install finished")
 
-    if bootorder and previous_boot and os.path.exists(previous_boot):
+    if bootorder_command and previous_boot and os.path.exists(previous_boot):
         try:
+            install_env = {
+                "OJUNY_BOOTORDER_MODE": "install",
+                "OJUNY_BOOT_MOUNT": boot_mount,
+                "OJUNY_RECOVERY_ENABLED": "true",
+                "OJUNY_BOOTORDER_PREVIOUS": previous_boot,
+            }
             result = subprocess.run(
-                [bootorder],
-                env=dict(
-                    os.environ,
-                    OJUNY_BOOTORDER_MODE="install",
-                    OJUNY_BOOT_MOUNT=boot_mount,
-                    OJUNY_RECOVERY_ENABLED="true",
-                    OJUNY_BOOTORDER_PREVIOUS=previous_boot,
+                bootorder_invocation(
+                    bootorder_command, install_env, custom_bootorder
                 ),
+                env=dict(os.environ, **install_env),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
@@ -1768,7 +1953,7 @@ def install():
 
     credential_path = os.path.join(root, "home", username, ".git-credentials")
     try:
-        if mode == "prepared":
+        if mode == "custom":
             if template_token and template_url.startswith(("http://", "https://")):
                 write_credentials(credential_path, template_url, template_token)
                 set_credential_helper(root, runtime_clone, username)
@@ -1787,7 +1972,7 @@ def install():
             "could not finish the git setup: {error}\n"
             "The install stopped. Close and reopen the installer from the "
             "Install Ojuny entry, return to the Git origin page, or to the "
-            "Ojuny template page for a prepared repository, correct the remote "
+            "Ojuny template page for a custom template, correct the remote "
             "or token, and retry.".format(error=error)
         )
 

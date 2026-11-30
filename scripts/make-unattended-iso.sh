@@ -46,15 +46,15 @@ Options:
   --disk DEVICE         Target disk, or auto to select at boot (default: auto)
   --firmware auto|efi|bios
                         Target firmware (default: auto)
-  --mode prepared|bundled
-                        Use the fork as-is or generate user/host (default: prepared)
-  --host NAME           Host name for bundled mode (empty: detect or use ojuny)
-  --username NAME       Account name (empty: detect in prepared mode)
-  --full-name NAME      Account description for bundled mode
-  --shell SHELL         zsh, bash or fish for bundled mode
-  --timezone ZONE       Time zone for bundled mode
-  --locale LOCALE       Locale for bundled mode
-  --keymap KEYMAP       Console keymap for bundled mode
+  --mode custom|bundled
+                        Use the fork as a custom template or the base template (default: bundled)
+  --host NAME           Installer host name (default: ojuny)
+  --username NAME       Account name (default: user)
+  --full-name NAME      Account description (default: Primary account)
+  --shell SHELL         zsh, bash or fish (default: zsh)
+  --timezone ZONE       Time zone (default: UTC)
+  --locale LOCALE       Locale (default: en_US.UTF-8)
+  --keymap KEYMAP       Console keymap (default: us)
   --swap-size SIZE      Swap partition size, 0 to disable (default: 0)
   --encrypt             Enable LUKS2 root encryption
   --encryption-passphrase PASS
@@ -63,7 +63,7 @@ Options:
   --confirm-seconds N   Countdown before wiping (default: 10)
   --final-action ACTION reboot or poweroff (default: reboot)
   --clone-relative PATH Path under the home directory (default: repos/nix-flake)
-  --state-version VER   stateVersion for bundled mode (default: 26.11)
+  --state-version VER   stateVersion for the generated configuration (default: 26.11)
   --output DIR          Copy the ISO here (default: ./result-unattended)
   --interactive         Show the interactive menu even when flags are given
   --online              Build the online ISO
@@ -239,29 +239,27 @@ EOF
   done
 
   PS3="Mode: "
-  select choice in "bundled (generic account)" "prepared (fork as-is)"; do
+  select choice in "bundled (generic account)" "custom (uses the fork's setup)"; do
     case "$choice" in
       bundled*) mode="bundled"; break ;;
-      prepared*) mode="prepared"; break ;;
+      custom*) mode="custom"; break ;;
     esac
   done
 
-  if [ "$mode" = "bundled" ]; then
-    read -r -p "Username [user]: " answer
-    username="${answer:-user}"
-    read -r -p "Hostname [ojuny]: " answer
-    host="${answer:-ojuny}"
-    read -r -p "Account description [Primary account]: " answer
-    full_name="${answer:-Primary account}"
-    read -r -p "Login shell [zsh]: " answer
-    shell="${answer:-zsh}"
-    read -r -p "Time zone [UTC]: " answer
-    timezone="${answer:-UTC}"
-    read -r -p "Locale [en_US.UTF-8]: " answer
-    locale="${answer:-en_US.UTF-8}"
-    read -r -p "Console keymap [us]: " answer
-    keymap="${answer:-us}"
-  fi
+  read -r -p "Username [user]: " answer
+  username="${answer:-user}"
+  read -r -p "Hostname [ojuny]: " answer
+  host="${answer:-ojuny}"
+  read -r -p "Account description [Primary account]: " answer
+  full_name="${answer:-Primary account}"
+  read -r -p "Login shell [zsh]: " answer
+  shell="${answer:-zsh}"
+  read -r -p "Time zone [UTC]: " answer
+  timezone="${answer:-UTC}"
+  read -r -p "Locale [en_US.UTF-8]: " answer
+  locale="${answer:-en_US.UTF-8}"
+  read -r -p "Console keymap [us]: " answer
+  keymap="${answer:-us}"
 
   read -r -p "Swap size, 0 to disable [0]: " answer
   swap_size="${answer:-0}"
@@ -347,9 +345,9 @@ case "$flake" in
 esac
 
 case "$mode" in
-  prepared | bundled) ;;
+  custom | bundled) ;;
   *)
-    echo "make-unattended-iso: mode must be prepared or bundled" >&2
+    echo "make-unattended-iso: mode must be custom or bundled" >&2
     exit 2
     ;;
 esac
@@ -396,35 +394,33 @@ if [ "$disk" != "auto" ] && [ ! -b "$disk" ]; then
   echo "make-unattended-iso: warning: $disk is not attached to this machine" >&2
 fi
 
-if [ "$mode" != "prepared" ]; then
-  if [ -z "$username" ]; then
-    read -r -p "Username [user]: " username
-    username="${username:-user}"
-  fi
-  if [ -z "$host" ]; then
-    read -r -p "Hostname [ojuny]: " host
-    host="${host:-ojuny}"
-  fi
-  if [ -z "$full_name" ]; then
-    read -r -p "Description [Primary account]: " full_name
-    full_name="${full_name:-Primary account}"
-  fi
-  if [ -z "$shell" ]; then
-    read -r -p "Login shell [zsh]: " shell
-    shell="${shell:-zsh}"
-  fi
-  if [ -z "$timezone" ]; then
-    read -r -p "Time zone [Europe/Amsterdam]: " timezone
-    timezone="${timezone:-Europe/Amsterdam}"
-  fi
-  if [ -z "$locale" ]; then
-    read -r -p "Locale [en_US.UTF-8]: " locale
-    locale="${locale:-en_US.UTF-8}"
-  fi
-  if [ -z "$keymap" ]; then
-    read -r -p "Console keymap [us]: " keymap
-    keymap="${keymap:-us}"
-  fi
+if [ -z "$username" ]; then
+  read -r -p "Username [user]: " username
+  username="${username:-user}"
+fi
+if [ -z "$host" ]; then
+  read -r -p "Hostname [ojuny]: " host
+  host="${host:-ojuny}"
+fi
+if [ -z "$full_name" ]; then
+  read -r -p "Description [Primary account]: " full_name
+  full_name="${full_name:-Primary account}"
+fi
+if [ -z "$shell" ]; then
+  read -r -p "Login shell [zsh]: " shell
+  shell="${shell:-zsh}"
+fi
+if [ -z "$timezone" ]; then
+  read -r -p "Time zone [Europe/Amsterdam]: " timezone
+  timezone="${timezone:-Europe/Amsterdam}"
+fi
+if [ -z "$locale" ]; then
+  read -r -p "Locale [en_US.UTF-8]: " locale
+  locale="${locale:-en_US.UTF-8}"
+fi
+if [ -z "$keymap" ]; then
+  read -r -p "Console keymap [us]: " keymap
+  keymap="${keymap:-us}"
 fi
 
 if [ "$password_prompted" -eq 0 ]; then

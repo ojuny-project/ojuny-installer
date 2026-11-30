@@ -49,7 +49,7 @@ Pass `--password` or `--ssh-key` so the installed account is not locked.
 `--password` is prompted when omitted on a terminal.
 
 The script runs `prepare-remote-repository` in a temporary directory, then
-`nixos-anywhere`. The prepared repository gets:
+`nixos-anywhere`. The custom repository gets:
 
 - The discovered `system-hardware` module, or `modules/00-hardware.nix`, with generic storage modules, the disko
   layout, the bootloader and `ojuny.network.deploy-rs.enable = true`.
@@ -70,7 +70,7 @@ nix run github:ojuny-project/ojuny-template#prepare-remote-repository -- \
   --firmware efi
 ```
 
-Install from a prepared repository:
+Install from a custom template repository:
 
 ```sh
 nix run github:ojuny-project/ojuny-template#remote-install -- \

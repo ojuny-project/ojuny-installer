@@ -162,10 +162,10 @@ in
     }
     {
       assertion = builtins.elem settings.mode [
-        "prepared"
+        "custom"
         "bundled"
       ];
-      message = "unattended.mode must be prepared or bundled";
+      message = "unattended.mode must be custom or bundled";
     }
     {
       assertion = builtins.elem settings.finalAction [

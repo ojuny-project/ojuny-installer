@@ -21,7 +21,7 @@ Rectangle {
             Layout.fillWidth: true
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
-            text: qsTr("Choose how Ojuny should be installed. The bundled template is prepared for this machine. A prepared ojuny-template repository already contains your configuration; only its hardware module is regenerated.")
+            text: qsTr("Choose the template. The bundled template is set up for this machine. Paste a repository link to use a custom template: the installer clones it and adds your user, hostname and hardware.")
         }
 
         ButtonGroup {
@@ -39,19 +39,19 @@ Rectangle {
         }
 
         RadioButton {
-            id: preparedButton
-            text: qsTr("Use a prepared ojuny-template repository")
+            id: customButton
+            text: qsTr("Use a custom template repository")
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
             palette.highlightedText: "#2d353b"
             ButtonGroup.group: modeGroup
-            onCheckedChanged: if (checked) Global.insert("ojuny_template_mode", "prepared")
+            onCheckedChanged: if (checked) Global.insert("ojuny_template_mode", "custom")
         }
 
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            visible: preparedButton.checked
+            visible: customButton.checked
 
             Label {
                 text: qsTr("Repository URL")
@@ -114,10 +114,10 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            visible: preparedButton.checked
+            visible: customButton.checked
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
-            text: qsTr("In prepared mode Ojuny clones the repository, reads the hostname from the nixosConfigurations module, and regenerates only the hardware module. The hostname on the Users page is not used. An HTTPS URL with a token writes ~/.git-credentials with mode 0600; an SSH clone uses your key and gets no credential helper.")
+            text: qsTr("In custom mode Ojuny clones the repository, keeps its configuration, and writes your user, hostname, hardware and nixosConfigurations entry. An HTTPS URL with a token writes ~/.git-credentials with mode 0600; an SSH clone uses your key and gets no credential helper.")
         }
     }
 
@@ -136,8 +136,8 @@ Rectangle {
         if (!Global.contains("ojuny_template_branch"))
             Global.insert("ojuny_template_branch", savedBranch);
 
-        preparedButton.checked = savedMode === "prepared";
-        bundledButton.checked = savedMode !== "prepared";
+        customButton.checked = savedMode === "custom";
+        bundledButton.checked = savedMode !== "custom";
         urlField.text = savedUrl;
         tokenField.text = savedToken;
         branchField.text = savedBranch;

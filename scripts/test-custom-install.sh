@@ -6,10 +6,11 @@ script_dir=$(cd "$(dirname "$0")" && pwd)
 source "$script_dir/test-qemu-common.sh"
 
 iso_arg=""
-disk="/tmp/ojuny-prepared.qcow2"
+disk="/tmp/ojuny-custom.qcow2"
 user="ojuny"
+host="ojuny"
 template=""
-template_dir="${HOME}/repos/ojuny-template"
+template_dir="${HOME}/repos/ojuny-future-repos/ojuny-minimal-template"
 branch=""
 token=""
 check_only=0
@@ -17,18 +18,19 @@ git_daemon_pid=""
 
 usage() {
     cat <<'EOF'
-Usage: scripts/test-prepared-install.sh [options]
+Usage: scripts/test-custom-install.sh [options]
 
-Boot the attended ISO and install from a prepared ojuny-template repository,
-then inspect the installed disk. The Calamares pages are completed by hand.
+Boot the attended ISO and install from a custom template repository, then
+inspect the installed disk. The Calamares pages are completed by hand.
 
 Options:
   --iso PATH            Attended ISO to boot. Default: result-installer/iso/*.iso
-  --disk PATH           Target qcow2. Default: /tmp/ojuny-prepared.qcow2
+  --disk PATH           Target qcow2. Default: /tmp/ojuny-custom.qcow2
   --user NAME           Account to check. Default: ojuny
-  --template URL        Prepared repository URL. Disables the local git daemon.
+  --host NAME           Hostname to check. Default: ojuny
+  --template URL        Custom repository URL. Disables the local git daemon.
   --template-dir PATH   Local repository to export over git://.
-                        Default: ~/repos/ojuny-template
+                        Default: ~/repos/ojuny-future-repos/ojuny-minimal-template
   --branch NAME         Branch to enter on the template page.
   --token TOKEN         HTTPS token to enter on the template page.
   --check-only          Inspect an existing disk and skip QEMU.
@@ -41,6 +43,7 @@ while [[ $# -gt 0 ]]; do
         --iso) iso_arg=$2; shift 2 ;;
         --disk) disk=$2; shift 2 ;;
         --user) user=$2; shift 2 ;;
+        --host) host=$2; shift 2 ;;
         --template) template=$2; shift 2 ;;
         --template-dir) template_dir=$2; shift 2 ;;
         --branch) branch=$2; shift 2 ;;
@@ -93,11 +96,11 @@ if [[ "$check_only" == 0 ]]; then
     echo "Disk: $disk"
     echo
     echo "In Calamares:"
-    echo "  Template page: choose the prepared repository."
+    echo "  Template page: choose the custom template repository."
     echo "  Repository URL: $template"
     [[ -n "$branch" ]] && echo "  Branch: $branch"
     [[ -n "$token" ]] && echo "  Git token: the token passed on the command line."
-    echo "  Users page: create account '$user'."
+    echo "  Users page: create account '$user' with hostname '$host'."
     echo "  Partition page: use the target disk shown in QEMU."
     echo "  Summary page: confirm the template and repository names."
     echo "  When the install finishes, power off the machine."
@@ -126,7 +129,32 @@ if [[ -n "$branch" ]]; then
 fi
 
 git -c safe.directory='*' -C "$repo" log --format=%s |
-    grep -q "Regenerate hardware for this machine" ||
-    fail "missing the hardware regeneration commit"
+    grep -q "Prepare the custom template for this machine" ||
+    fail "missing the custom template preparation commit"
 
-echo "PASS: prepared install from $template"
+configuration="$repo/modules/00-configuration.nix"
+user_module="$repo/modules/00-user.nix"
+assert_file "$configuration"
+assert_file "$user_module"
+grep -q "networking.hostName = \"$host\";" "$configuration" ||
+    fail "the installed configuration does not set hostname $host"
+grep -q "$user" "$user_module" ||
+    fail "the installed user module does not contain $user"
+
+if compgen -G "$MOUNT_DIR/nix/store/*ojuny-WinMenu*" >/dev/null; then
+    fail "the custom install copied the bundled ojuny-WinMenu"
+fi
+if compgen -G "$MOUNT_DIR/nix/store/*ojuny-osk*" >/dev/null; then
+    fail "the custom install copied the on-screen keyboard packages"
+fi
+
+if [[ -e "$MOUNT_DIR/etc/systemd/user/ojuny-osk.service" ]]; then
+    fail "the wvkbd user unit exists in the custom install"
+fi
+
+first_launch_unit="$MOUNT_DIR/etc/systemd/user/ojuny-config.service"
+if [[ -e "$first_launch_unit" ]] && grep -q -- '--seed' "$first_launch_unit"; then
+    fail "the first-launch marker service still uses --seed"
+fi
+
+echo "PASS: custom install from $template"

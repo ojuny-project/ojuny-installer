@@ -72,10 +72,10 @@ initrd are built locally from the offline store.
 - Attended, EFI, LUKS, network disconnected.
 - Attended, BIOS, ext4, network disconnected.
 - Attended, BIOS, LUKS, network disconnected.
-- Unattended, EFI, ext4, prepared and bundled, network disconnected.
-- Unattended, EFI, LUKS, prepared and bundled, network disconnected.
-- Unattended, BIOS, ext4, prepared and bundled, network disconnected.
-- Unattended, BIOS, LUKS, prepared and bundled, network disconnected.
+- Unattended, EFI, ext4, custom and bundled, network disconnected.
+- Unattended, EFI, LUKS, custom and bundled, network disconnected.
+- Unattended, BIOS, ext4, custom and bundled, network disconnected.
+- Unattended, BIOS, LUKS, custom and bundled, network disconnected.
 
 For each case verify that the install completes, the installed system boots, the
 desktop starts, and `nixos-rebuild switch` works without network access.

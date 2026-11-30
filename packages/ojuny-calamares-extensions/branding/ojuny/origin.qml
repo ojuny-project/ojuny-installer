@@ -21,7 +21,7 @@ Rectangle {
             Layout.fillWidth: true
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
-            text: qsTr("The installed configuration is initialized as a git repository with one commit. Add an origin to connect it to your own remote now, or leave the URL empty to keep it local. This page is ignored when a prepared repository is used; that clone keeps its own remote.")
+            text: qsTr("The installed configuration is initialized as a git repository with one commit. Add an origin to connect it to your own remote now, or leave the URL empty to keep it local. This page is ignored when a custom template repository is used; that clone keeps its own remote.")
         }
 
         Label {

@@ -38,8 +38,8 @@ def format_elapsed(seconds):
     return "{}h {:02d}m".format(hours, minutes)
 
 
-def measure_closure_items(run, store, staging, hostname, env=None):
-    """Return the number of installed store items in the target closure."""
+def measure_closure(run, store, staging, hostname, env=None):
+    """Return the installed item count and the target closure path set."""
 
     env_prefix = list(env or [])
     installable = (
@@ -73,7 +73,35 @@ def measure_closure_items(run, store, staging, hostname, env=None):
     items = {path for path in paths if is_install_item(path)}
     if not items:
         raise RuntimeError("the target system closure has no install items")
-    return len(items)
+    return len(items), items
+
+
+def measure_closure_items(run, store, staging, hostname, env=None):
+    """Return the number of installed store items in the target closure."""
+
+    return measure_closure(run, store, staging, hostname, env)[0]
+
+
+def filter_store_paths(paths, required, closure=None):
+    """Keep only paths and closure members that the target system needs."""
+
+    if not required:
+        return list(paths)
+
+    result = []
+    seen = set()
+    for path in paths:
+        candidates = [path]
+        if path not in required and closure is not None:
+            try:
+                candidates = closure(path)
+            except Exception:
+                candidates = [path]
+        for candidate in candidates:
+            if candidate in required and candidate not in seen:
+                seen.add(candidate)
+                result.append(candidate)
+    return result
 
 
 def measure_realized_items(run, store, system_path):

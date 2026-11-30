@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules" / "ojuny"
 
 from install_progress import (
     InstallProgress,
+    filter_store_paths,
     is_install_item,
+    measure_closure,
     measure_closure_items,
     measure_realized_items,
 )
@@ -157,6 +159,60 @@ class MeasureClosureItemsTest(unittest.TestCase):
         self.assertTrue(is_install_item("/nix/store/abc-hello-2.12"))
         self.assertFalse(is_install_item("/nix/store/abc-hello-2.12.drv"))
         self.assertFalse(is_install_item("/nix/store/abc-source"))
+
+
+class FilterStorePathsTest(unittest.TestCase):
+    def test_keeps_shared_apps_and_drops_unused_paths(self):
+        required = {
+            "/nix/store/dux",
+            "/nix/store/mango",
+            "/nix/store/glibc",
+        }
+        closures = {
+            "/nix/store/bundled-toplevel": [
+                "/nix/store/bundled-toplevel",
+                "/nix/store/dux",
+                "/nix/store/glibc",
+            ],
+            "/nix/store/winmenu": ["/nix/store/winmenu"],
+        }
+
+        filtered = filter_store_paths(
+            [
+                "/nix/store/dux",
+                "/nix/store/winmenu",
+                "/nix/store/bundled-toplevel",
+            ],
+            required,
+            closure=lambda path: closures.get(path, [path]),
+        )
+
+        self.assertEqual(filtered, ["/nix/store/dux", "/nix/store/glibc"])
+
+    def test_empty_requirement_keeps_the_original_list(self):
+        paths = ["/nix/store/a", "/nix/store/b"]
+        self.assertEqual(filter_store_paths(paths, set()), paths)
+
+    def test_closure_is_ignored_when_no_requirement_is_known(self):
+        paths = ["/nix/store/a"]
+
+        def closure(_path):
+            raise AssertionError("the closure must not be expanded")
+
+        self.assertEqual(filter_store_paths(paths, set(), closure=closure), paths)
+
+
+class MeasureClosureTest(unittest.TestCase):
+    def test_returns_the_item_count_and_paths(self):
+        def run(command):
+            if "eval" in command:
+                return "/nix/store/abc-system.drv\n"
+            return "/nix/store/a\n/nix/store/b-source\n/nix/store/c.drv\n/nix/store/d\n"
+
+        count, paths = measure_closure(run, "/tmp/root", "/tmp/flake", "ojuny")
+
+        self.assertEqual(count, 2)
+        self.assertEqual(paths, {"/nix/store/a", "/nix/store/d"})
 
 
 class InstallProgressTest(unittest.TestCase):

@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Check the custom template route, its contract and its preload filter."""
+
+import argparse
+import pathlib
+
+
+def read(root, relative):
+    return (root / relative).read_text(encoding="utf-8")
+
+
+def require(text, needle, label, errors):
+    if needle not in text:
+        errors.append("{}: missing {!r}".format(label, needle))
+
+
+def reject(text, needle, label, errors):
+    if needle in text:
+        errors.append("{}: still contains {!r}".format(label, needle))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", default=".")
+    args = parser.parse_args()
+    root = pathlib.Path(args.root).resolve()
+
+    template = read(
+        root, "packages/ojuny-calamares-extensions/branding/ojuny/template.qml"
+    )
+    summary = read(
+        root, "packages/ojuny-calamares-extensions/branding/ojuny/notes-summary.qml"
+    )
+    origin = read(
+        root, "packages/ojuny-calamares-extensions/branding/ojuny/origin.qml"
+    )
+    main = read(
+        root, "packages/ojuny-calamares-extensions/modules/ojuny/main.py"
+    )
+    progress = read(
+        root,
+        "packages/ojuny-calamares-extensions/modules/ojuny/install_progress.py",
+    )
+    unattended = read(root, "nixos/unattended-install.py")
+    unattended_common = read(root, "nixos/unattended-common.nix")
+    make_unattended = read(root, "scripts/make-unattended-iso.sh")
+    attended_doc = read(root, "docs/attended-install.md")
+    readme = read(root, "README.md")
+
+    errors = []
+
+    require(
+        template,
+        'Global.insert("ojuny_template_mode", "custom")',
+        "template.qml",
+        errors,
+    )
+    require(template, "Use a custom template repository", "template.qml", errors)
+    reject(template, '"prepared"', "template.qml", errors)
+    require(summary, '"custom"', "notes-summary.qml", errors)
+    reject(summary, '"prepared"', "notes-summary.qml", errors)
+    reject(origin, "prepared repository", "origin.qml", errors)
+
+    require(main, 'mode == "custom"', "main.py", errors)
+    reject(main, 'mode == "prepared"', "main.py", errors)
+    require(main, "def clone_custom(", "main.py", errors)
+    require(main, "def run_flake_app(", "main.py", errors)
+    require(main, "prepare-repo", "main.py", errors)
+    require(main, "regenerate-hardware", "main.py", errors)
+    require(main, "ojuny-bootorder", "main.py", errors)
+    require(main, "filter_store_paths(", "main.py", errors)
+    require(main, "measure_closure(", "main.py", errors)
+    require(main, "custom_prepare", "main.py", errors)
+    require(main, "custom_hardware", "main.py", errors)
+    require(main, "configure_template(", "main.py", errors)
+    require(main, "generate_hardware(root)", "main.py", errors)
+    require(main, "elif bootorder:", "main.py", errors)
+    require(main, "Prepare the custom template for this machine", "main.py", errors)
+
+    require(progress, "def filter_store_paths(", "install_progress.py", errors)
+    require(progress, "def measure_closure(", "install_progress.py", errors)
+
+    require(unattended, "def prepare_custom(", "unattended-install.py", errors)
+    require(unattended, "def run_flake_app(", "unattended-install.py", errors)
+    reject(unattended, "prepared", "unattended-install.py", errors)
+    require(unattended_common, '"custom"', "unattended-common.nix", errors)
+    reject(unattended_common, '"prepared"', "unattended-common.nix", errors)
+    require(make_unattended, "custom", "make-unattended-iso.sh", errors)
+    reject(make_unattended, "prepared", "make-unattended-iso.sh", errors)
+
+    require(attended_doc, "buddy-link flow", "attended-install.md", errors)
+    reject(attended_doc, "Prepared mode", "attended-install.md", errors)
+    require(
+        readme,
+        "custom template repository link",
+        "README.md",
+        errors,
+    )
+
+    if errors:
+        for error in errors:
+            print("FAIL: " + error)
+        return 1
+    print("ok: the custom template route, contract and filter are in place")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -81,7 +81,9 @@ the normal substituters.
 The settings are stored in a temporary flake input. They never enter the
 repository. The password is hashed with `mkpasswd` before the ISO is built.
 
-- `mode`: `prepared` or `bundled`.
+- `mode`: `custom` or `bundled`. Both write the account, hostname and hardware
+  into the installed flake; `custom` prefers the template's own preparation
+  applications, `bundled` uses the ISO helper.
 - `disk`: `auto` or a block device, preferably `/dev/disk/by-id/...`.
 - `firmware`: `auto`, `efi` or `bios`.
 - `host`, `username`, `fullName`, `hashedPassword`, `sshKeys`.
@@ -90,7 +92,7 @@ repository. The password is hashed with `mkpasswd` before the ISO is built.
 - `confirmSeconds`: countdown before wiping the disk.
 - `finalAction`: `reboot` or `poweroff`.
 - `cloneRelative`: path below the home directory, default `repos/nix-flake`.
-- `stateVersion`: used by bundled mode.
+- `stateVersion`: used by the generated configuration.
 
 ## Generic disk and firmware selection
 

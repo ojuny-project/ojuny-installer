@@ -64,15 +64,21 @@ Write the ISO with Etcher or Rufus. For the raw persistent image, [docs/persiste
 
 ## Install paths
 
-- Attended: boot the ISO and complete the Calamares pages. See [docs/attended-install.md](docs/attended-install.md).
+- Attended: boot the ISO and complete the Calamares pages. See [docs/attended-install.md](docs/attended-install.md). Choose the bundled template or paste a custom template repository link. A custom install keeps that setup and writes your user, hostname and hardware into the clone.
 - Unattended: build with `make-unattended-iso`; the service wipes the configured disk. See [docs/unattended-install.md](docs/unattended-install.md).
 - Offline: use an attended or unattended full-system image. See [docs/offline-install.md](docs/offline-install.md).
 - Remote: deploy-rs for an existing NixOS target, nixos-anywhere for a machine without NixOS. See [docs/remote-deployment.md](docs/remote-deployment.md).
 
 The attended and unattended installers copy the template to
-`/home/<user>/repos/nix-flake` and regenerate the discovered
-`system-hardware`, `users` and host modules from the target mounts and the
-account page. When a module does not exist, the fallback is
+`/home/<user>/repos/nix-flake` and write the discovered `system-hardware`,
+`users`, configuration and host modules from the target mounts and the account
+page. A custom template keeps the sender's setup and receives the new user,
+hostname and hardware. The prebuilt Ojuny packages are filtered against the
+custom target closure: shared packages such as Dux, Mango and the settings GUI
+are copied from the ISO, and only paths the custom system does not use are
+dropped. An offline custom install that cannot evaluate the target closure
+keeps the live ISO store as the substituter. A custom template that needs paths
+absent from the live store still needs network or a cache. When a module does not exist, the fallback is
 `modules/00-hardware.nix`, `modules/00-user.nix` and `modules/00-host.nix`.
 The attended installer also registers `nixosConfigurations.<hostname>`. The
 unattended installer updates the discovered host module when the template

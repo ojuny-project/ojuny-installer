@@ -28,25 +28,23 @@ Rectangle {
     }
 
     function templateLine() {
-        if (templateMode() === "prepared") {
-            var preparedName = repoName(Global.value("ojuny_template_url"))
-            return preparedName || qsTr("prepared repository")
+        if (templateMode() === "custom") {
+            var customName = repoName(Global.value("ojuny_template_url"))
+            return customName || qsTr("custom repository")
         }
         return qsTr("Bundled Ojuny template")
     }
 
     function repositoryLine() {
-        if (templateMode() === "prepared") {
-            var preparedName = repoName(Global.value("ojuny_template_url"))
-            return preparedName || qsTr("prepared repository")
+        if (templateMode() === "custom") {
+            var customName = repoName(Global.value("ojuny_template_url"))
+            return customName || qsTr("custom repository")
         }
         var originName = repoName(Global.value("ojuny_origin_url"))
         return originName || qsTr("No origin, configuration stays local")
     }
 
     function hostLine() {
-        if (templateMode() === "prepared")
-            return qsTr("Detected from the prepared repository")
         return Global.value("hostname") || qsTr("not set")
     }
 

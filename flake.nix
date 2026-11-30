@@ -315,6 +315,7 @@
                 ''
                   cd ${./.}
                   cmp packages/ojuny-calamares-extensions/modules/ojuny/flake_structure.py nixos/flake_structure.py
+                  python3 tests/test-custom-route.py --root ${./.}
                   python3 tests/check-fixed-paths.py
                   grep -q 'from install_guard import' packages/ojuny-calamares-extensions/modules/ojuny/main.py
                   grep -q 'install_guard.py' nixos/unattended-common.nix

@@ -486,13 +486,10 @@ def copy_flake(target):
     clean_flake(target)
 
 
-def prepare_bundled(target, settings, username, host):
+def prepare_command(target, settings, username, host):
     command = [
-        "prepare-repo",
         "--root",
         target,
-        "--template",
-        FLAKE_SOURCE,
         "--username",
         username,
         "--fullname",
@@ -517,8 +514,55 @@ def prepare_bundled(target, settings, username, host):
         command += ["--locale", settings["locale"]]
     if settings.get("keymap"):
         command += ["--keymap", settings["keymap"]]
+    return command
 
-    run(command)
+
+def prepare_bundled(target, settings, username, host):
+    command = prepare_command(target, settings, username, host)
+    command += ["--template", FLAKE_SOURCE]
+    run(["prepare-repo"] + command)
+
+
+def install_system():
+    return "{}-linux".format(os.uname().machine)
+
+
+def flake_app_program(root, name):
+    try:
+        return run(
+            [
+                "nix",
+                "--extra-experimental-features",
+                "nix-command flakes",
+                "eval",
+                "--raw",
+                "{}#apps.{}.{}.program".format(root, install_system(), name),
+            ]
+        ).strip()
+    except Exception:
+        return ""
+
+
+def run_flake_app(root, name, args):
+    run(
+        [
+            "nix",
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "run",
+            "{}#{}".format(root, name),
+            "--",
+        ]
+        + args
+    )
+
+
+def prepare_custom(target, settings, username, host):
+    command = prepare_command(target, settings, username, host)
+    if flake_app_program(target, "prepare-repo"):
+        run_flake_app(target, "prepare-repo", command)
+    else:
+        run(["prepare-repo"] + command)
 
 
 def apply_settings(root, settings, username, host, runtime_flake):
@@ -723,9 +767,8 @@ def sanitize_hardware_module(root):
         handle.write("\n".join(deduped) + "\n")
 
 
-def regenerate_hardware(root, firmware, disk):
+def regenerate_hardware(root, firmware, disk, custom=False):
     command = [
-        "regenerate-hardware",
         "--root",
         root,
         "--target-root",
@@ -735,7 +778,10 @@ def regenerate_hardware(root, firmware, disk):
     ]
     if firmware == "bios":
         command += ["--boot-device", os.path.realpath(disk)]
-    run(command)
+    if custom and flake_app_program(root, "regenerate-hardware"):
+        run_flake_app(root, "regenerate-hardware", command)
+    else:
+        run(["regenerate-hardware"] + command)
 
     sanitize_hardware_module(root)
 
@@ -1044,22 +1090,8 @@ def install():
     )
     phase("disk layout ready")
 
-    source_user = detect_username(FLAKE_SOURCE)
-
-    if mode == "prepared":
-        username = settings.get("username") or source_user
-        if not username:
-            raise RuntimeError("could not detect a username in the prepared flake")
-        if settings.get("username") and source_user and settings["username"] != source_user:
-            raise RuntimeError(
-                "configured username {} does not match the prepared flake user {}".format(
-                    settings["username"], source_user
-                )
-            )
-        host = settings.get("host")
-    else:
-        username = settings.get("username") or "user"
-        host = settings.get("host") or "ojuny"
+    username = settings.get("username") or "user"
+    host = settings.get("host") or "ojuny"
 
     target = os.path.join(MOUNT, "home", username, clone_relative)
     runtime_flake = os.path.join("/home", username, clone_relative)
@@ -1076,6 +1108,7 @@ def install():
         clean_flake(target)
     else:
         copy_flake(target)
+        prepare_custom(target, settings, username, host)
 
     target_user = detect_username(target)
     if target_user and target_user != username:
@@ -1085,25 +1118,19 @@ def install():
             )
         )
 
-    target_host = detect_host(target)
-    if mode == "prepared":
-        if settings.get("host") and target_host and settings["host"] != target_host:
-            raise RuntimeError(
-                "configured host {} does not match the prepared flake host {}".format(
-                    settings["host"], target_host
-                )
+    if mode == "bundled":
+        host = detect_host(target) or host
+    elif not flake_structure.find_host(target, host):
+        raise RuntimeError(
+            "the custom template has no nixosConfigurations.{} after preparation".format(
+                host
             )
-        host = target_host or settings.get("host")
-    else:
-        host = target_host or host
-
-    if not host:
-        raise RuntimeError("could not determine the target host")
+        )
     append_log("hostname={}".format(host))
 
     phase("applying settings and hardware")
     apply_settings(target, settings, username, host, runtime_flake)
-    regenerate_hardware(target, firmware, disk)
+    regenerate_hardware(target, firmware, disk, custom=(mode == "custom"))
     write_hardware(target, settings)
     git_init(target)
 
