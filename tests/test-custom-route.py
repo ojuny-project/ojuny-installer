@@ -75,6 +75,9 @@ def main():
     require(main, "configure_template(", "main.py", errors)
     require(main, "generate_hardware(root)", "main.py", errors)
     require(main, "elif bootorder:", "main.py", errors)
+    require(main, "prebuild_source", "main.py", errors)
+    require(main, "target closure unavailable", "main.py", errors)
+    require(main, '[cmd("pkexec")] + proxy_env(scratch)', "main.py", errors)
     require(main, "Prepare the custom template for this machine", "main.py", errors)
 
     require(progress, "def filter_store_paths(", "install_progress.py", errors)

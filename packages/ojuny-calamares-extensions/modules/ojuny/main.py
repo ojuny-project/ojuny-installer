@@ -1713,7 +1713,11 @@ def install():
     total_items = 0
     try:
         total_items, required = measure_closure(
-            run_command_output, root, staging, hostname, env=proxy_env(scratch)
+            run_command_output,
+            root,
+            staging,
+            hostname,
+            env=[cmd("pkexec")] + proxy_env(scratch),
         )
     except Exception as error:
         append_log("could not evaluate the target closure: {}".format(error))
@@ -1752,9 +1756,18 @@ def install():
             root, preload, copy_progress, PROGRESS_COPY_START, PROGRESS_COPY_END
         )
     else:
-        prebuild = filter_store_paths(
-            prebuild_paths(), required, closure=target_closure_paths
+        prebuild_source = prebuild_paths()
+        prebuild = (
+            filter_store_paths(
+                prebuild_source, required, closure=target_closure_paths
+            )
+            if required
+            else []
         )
+        if prebuild_source and not required:
+            append_log(
+                "target closure unavailable; the live store remains the substituter"
+            )
         if prebuild:
             phase("preloading source-built packages")
             preload_store_paths(
