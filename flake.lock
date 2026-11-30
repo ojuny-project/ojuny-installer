@@ -1303,11 +1303,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796044565,
-        "narHash": "sha256-Oi26wvq42pZkAdixL+ESA1wGrYDqjXpkTPzSwDmuSfw=",
+        "lastModified": 1796047132,
+        "narHash": "sha256-PCv1g9UeIejHbjEvBGBL7tpjeZGtEvZHCkiUeQsy6NE=",
         "owner": "ojuny-project",
         "repo": "nix-connect",
-        "rev": "e3c2848bfa05137177dad1721b500a17096498e3",
+        "rev": "641f52cc69728cc52c2a27e0e2d131aacd9157ba",
         "type": "github"
       },
       "original": {
@@ -1835,11 +1835,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1796044594,
-        "narHash": "sha256-xtdmlNtisaLYALC3bwWruRycPQrbffZI/YIGBgyB2mI=",
+        "lastModified": 1796047161,
+        "narHash": "sha256-a9/R0U848rcYKZOKJK7QDzgqRQHOJGDtafxvkIX86hE=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "9fd08a68002459cb8ffe23d5ab0e6b6ad3bd1b33",
+        "rev": "b904bd84a629c872a2068c713f8713dd81def4c7",
         "type": "github"
       },
       "original": {
