@@ -87,7 +87,10 @@ repository. The password is hashed with `mkpasswd` before the ISO is built.
 - `disk`: `auto` or a block device, preferably `/dev/disk/by-id/...`.
 - `firmware`: `auto`, `efi` or `bios`.
 - `host`, `username`, `fullName`, `hashedPassword`, `sshKeys`.
-- `shell`, `timezone`, `locale`, `keymap`.
+- `shell`: empty passes no shell. The template's pre-generate application
+  decides the default; `ojuny-template` sets zsh and `ojuny-minimal-template`
+  leaves it out so NixOS uses bash.
+- `timezone`, `locale`, `keymap`.
 - `swapSize`: `0` disables the swap partition.
 - `confirmSeconds`: countdown before wiping the disk.
 - `finalAction`: `reboot` or `poweroff`.

@@ -231,6 +231,21 @@ def ensure_imports(
     return path
 
 
+def supports_shell(root, shell):
+    if shell == "bash":
+        return True
+    needle = "programs.{}.enable".format(shell)
+    for path in Path(root).rglob("*.nix"):
+        if any(part in (".git", "result", ".direnv") for part in path.parts):
+            continue
+        try:
+            if needle in read_text(path):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def _replace_once(text, pattern, replacement, label, required=False):
     result, count = re.subn(pattern, replacement, text, count=1)
     if count != 1 and required:

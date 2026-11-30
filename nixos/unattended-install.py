@@ -462,10 +462,10 @@ def detect_host(root):
 def detect_shell(root):
     paths = flake_structure.find_modules(root, "users")
     if not paths:
-        return "zsh"
+        return None
     with open(paths[0]) as handle:
         match = re.search(r'shell\s*=\s*pkgs\.([A-Za-z0-9_-]+)\s*;', handle.read())
-    return match.group(1) if match else "zsh"
+    return match.group(1) if match else None
 
 
 def clean_flake(target):
@@ -496,8 +496,6 @@ def prepare_command(target, settings, username, host):
         settings.get("fullName") or username,
         "--hashed-password",
         settings.get("hashedPassword") or "!",
-        "--shell",
-        settings.get("shell") or "zsh",
         "--hostname",
         host,
         "--state-version",
@@ -508,6 +506,8 @@ def prepare_command(target, settings, username, host):
         "--non-interactive",
     ]
 
+    if settings.get("shell"):
+        command += ["--shell", settings["shell"]]
     if settings.get("timezone"):
         command += ["--timezone", settings["timezone"]]
     if settings.get("locale"):
@@ -958,7 +958,7 @@ def write_gui_config(home, flake, host, shell):
     os.makedirs(config_dir, exist_ok=True)
     payload = {
         "flake_path": flake,
-        "terminal_command": "ghostty -e {} -c".format(shell),
+        "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
         "rebuild_command": 'sudo echo "starting rebuild"; sudo nixos-rebuild switch --flake {}#{} |& nom; echo "finished build, press any button to close the window"; read -n 1'.format(
             flake, host
         ),
@@ -989,19 +989,95 @@ def unmount():
     subprocess.run(["umount", "-R", MOUNT], check=False)
 
 
-def preload_store_paths(mount):
-    paths = []
-    for name in ("/etc/ojuny/flake-inputs", "/etc/ojuny/target-toplevels"):
-        if not os.path.exists(name):
-            continue
-        with open(name) as handle:
-            paths += [line.strip() for line in handle if line.strip()]
+def read_paths(name):
+    if not os.path.exists(name):
+        return []
+    with open(name) as handle:
+        return [line.strip() for line in handle if line.strip()]
 
-    if not paths:
+
+def is_install_item(path):
+    name = path.rsplit("/", 1)[-1]
+    return not name.endswith(".drv") and not name.endswith("-source")
+
+
+def target_closure_paths(target, host):
+    drv = output(
+        [
+            "nix",
+            "--extra-experimental-features",
+            "nix-command flakes",
+            "eval",
+            "--store",
+            MOUNT,
+            "--eval-store",
+            MOUNT,
+            "--raw",
+            '{}#nixosConfigurations."{}".config.system.build.toplevel.drvPath'.format(
+                target, host
+            ),
+        ]
+    ).splitlines()[-1].strip()
+    paths = output(
+        ["nix-store", "--store", MOUNT, "-qR", "--include-outputs", drv]
+    )
+    return {
+        line.strip()
+        for line in paths.splitlines()
+        if line.strip() and is_install_item(line.strip())
+    }
+
+
+def filter_store_paths(paths, required):
+    if not required:
+        return list(paths)
+    result = []
+    seen = set()
+    for path in paths:
+        candidates = [path]
+        if path not in required:
+            try:
+                candidates = [
+                    line.strip()
+                    for line in output(["nix-store", "-qR", path]).splitlines()
+                    if line.strip()
+                ]
+            except subprocess.CalledProcessError:
+                candidates = [path]
+        for candidate in candidates:
+            if candidate in required and candidate not in seen:
+                seen.add(candidate)
+                result.append(candidate)
+    return result
+
+
+def preload_store_paths(mount, target, host):
+    flake_inputs = read_paths("/etc/ojuny/flake-inputs")
+    target_paths = read_paths("/etc/ojuny/target-toplevels")
+    if not flake_inputs and not target_paths:
         return
 
-    log("preloading {} store paths".format(len(paths)))
-    run(["nix", "copy", "--no-check-sigs", "--to", mount] + paths)
+    if flake_inputs:
+        log("preloading {} flake inputs".format(len(flake_inputs)))
+        run(["nix", "copy", "--no-check-sigs", "--to", mount] + flake_inputs)
+
+    if not target_paths:
+        return
+
+    try:
+        required = target_closure_paths(target, host)
+    except Exception as error:
+        log("target closure unavailable; the live store remains the substituter: {}".format(error))
+        required = set()
+
+    if required:
+        target_paths = filter_store_paths(target_paths, required)
+    else:
+        target_paths = []
+
+    if target_paths:
+        log("preloading {} target store paths".format(len(target_paths)))
+        run(["nix", "copy", "--no-check-sigs", "--to", mount] + target_paths)
 
 
 def rewrite_offline_inputs(flake):
@@ -1136,7 +1212,7 @@ def install():
 
     if OFFLINE:
         phase("preloading offline store")
-        preload_store_paths(MOUNT)
+        preload_store_paths(MOUNT, target, host)
 
     guard = ResourceGuard(MOUNT)
     try:

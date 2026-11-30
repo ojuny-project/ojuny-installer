@@ -7,7 +7,7 @@
   fullName = "Primary account";
   hashedPassword = null;
   sshKeys = [ ];
-  shell = "zsh";
+  shell = "";
   timezone = "UTC";
   locale = "en_US.UTF-8";
   keymap = "us";

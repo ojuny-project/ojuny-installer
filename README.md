@@ -73,7 +73,9 @@ The attended and unattended installers copy the template to
 `/home/<user>/repos/nix-flake` and write the discovered `system-hardware`,
 `users`, configuration and host modules from the target mounts and the account
 page. A custom template keeps the sender's setup and receives the new user,
-hostname and hardware. The prebuilt Ojuny packages are filtered against the
+hostname and hardware. Shell setup stays with the template: the installer
+passes no shell unless you select one, `ojuny-template` sets zsh, and
+`ojuny-minimal-template` leaves the shell out so NixOS uses bash. The prebuilt Ojuny packages are filtered against the
 custom target closure: shared packages such as Dux, Mango and the settings GUI
 are copied from the ISO, and only paths the custom system does not use are
 dropped. An offline custom install that cannot evaluate the target closure

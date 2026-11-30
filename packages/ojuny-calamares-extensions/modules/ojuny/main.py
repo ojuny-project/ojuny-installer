@@ -481,6 +481,7 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
         " inputs.home-manager.nixosModules.home-manager" if home_manager else ""
     )
     home_option = " homeManager = true;" if home_manager else ""
+    shell_line = "          shell = pkgs.{};".format(shell) if shell else ""
     home_block = (
         """
       home-manager.users = {{
@@ -515,7 +516,7 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
           extraGroups = [ "networkmanager" "wheel" "video" "input" ];
           hashedPassword = {hashed_password};
           openssh.authorizedKeys.keys = [ ];
-          shell = pkgs.{shell};
+{shell_line}
         }};
       }};
       ojuny.primaryUser = "{username}";
@@ -529,7 +530,7 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
         username=username,
         fullname=nix_string(fullname),
         hashed_password=nix_string(hashed_password),
-        shell=shell,
+        shell_line=shell_line,
         version=version,
         home_import=home_import,
         home_option=home_option,
@@ -1160,7 +1161,7 @@ def write_gui_config(home, clone, host, shell):
     run_command([cmd("pkexec"), cmd("install"), "-d", "-m", "0755", config_dir])
     payload = {
         "flake_path": clone,
-        "terminal_command": "ghostty -e {} -c".format(shell),
+        "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
         "rebuild_command": 'sudo echo "starting rebuild"; sudo nixos-rebuild switch --flake {}#{} |& nom; echo "finished build, press any button to close the window"; read -n 1'.format(
             clone, host
         ),
@@ -1392,7 +1393,7 @@ def install():
     )
     staging = tempfile.mkdtemp(prefix="ojuny-flake-", dir=scratch)
 
-    shell = "zsh"
+    shell = None
     runtime_shell = global_storage.value("userShell") or ""
     for candidate in ("zsh", "bash", "fish"):
         if candidate in runtime_shell:
@@ -1478,8 +1479,6 @@ def install():
             fullname,
             "--hashed-password",
             hashed_password,
-            "--shell",
-            shell,
             "--hostname",
             hostname,
             "--state-version",
@@ -1489,6 +1488,8 @@ def install():
             "--force",
             "--non-interactive",
         ]
+        if shell:
+            prepare_args += ["--shell", shell]
         if timezone:
             prepare_args += ["--timezone", timezone]
         if locale:
@@ -1522,8 +1523,6 @@ def install():
                 fullname,
                 "--hashed-password",
                 hashed_password,
-                "--shell",
-                shell,
                 "--hostname",
                 hostname,
                 "--state-version",
@@ -1533,6 +1532,8 @@ def install():
                 "--force",
                 "--non-interactive",
             ]
+            if shell:
+                prepare_args += ["--shell", shell]
             if timezone:
                 prepare_args += ["--timezone", timezone]
             if locale:

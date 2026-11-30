@@ -17,7 +17,11 @@ origin, partition, summary, install, finished.
   and the new user, hostname and hardware explanation. A custom install is the
   buddy-link flow: paste a repository link, keep that setup, and get your own
   user, hostname and hardware. The installer writes those into the clone; the
-  clone does not need to arrive pre-configured for this machine.
+  clone does not need to arrive pre-configured for this machine. Shell setup is
+  template-owned. The installer passes no shell unless you select one. The
+  template's pre-generate application decides the default: `ojuny-template`
+  sets zsh, while `ojuny-minimal-template` leaves the shell out and NixOS uses
+  bash.
 - The git origin page owns git init, origin URL, token, the credential-helper
   note, the commit author and the no-origin choice.
 - The summary page only recaps the account, hostname, bootloader, disk and the

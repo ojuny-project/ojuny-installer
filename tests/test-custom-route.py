@@ -78,6 +78,9 @@ def main():
     require(main, "prebuild_source", "main.py", errors)
     require(main, "target closure unavailable", "main.py", errors)
     require(main, '[cmd("pkexec")] + proxy_env(scratch)', "main.py", errors)
+    require(main, "shell = None", "main.py", errors)
+    reject(main, 'shell = "zsh"', "main.py", errors)
+    reject(main, 'or "zsh"', "main.py", errors)
     require(main, "Prepare the custom template for this machine", "main.py", errors)
 
     require(progress, "def filter_store_paths(", "install_progress.py", errors)
@@ -85,6 +88,10 @@ def main():
 
     require(unattended, "def prepare_custom(", "unattended-install.py", errors)
     require(unattended, "def run_flake_app(", "unattended-install.py", errors)
+    require(unattended, "def target_closure_paths(", "unattended-install.py", errors)
+    require(unattended, "def filter_store_paths(", "unattended-install.py", errors)
+    require(unattended, "target closure unavailable", "unattended-install.py", errors)
+    reject(unattended, 'or "zsh"', "unattended-install.py", errors)
     reject(unattended, "prepared", "unattended-install.py", errors)
     require(unattended_common, '"custom"', "unattended-common.nix", errors)
     reject(unattended_common, '"prepared"', "unattended-common.nix", errors)

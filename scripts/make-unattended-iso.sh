@@ -11,7 +11,7 @@ host="ojuny"
 username="user"
 full_name="Primary account"
 password=""
-shell="zsh"
+shell=""
 timezone="UTC"
 locale="en_US.UTF-8"
 keymap="us"
@@ -51,7 +51,7 @@ Options:
   --host NAME           Installer host name (default: ojuny)
   --username NAME       Account name (default: user)
   --full-name NAME      Account description (default: Primary account)
-  --shell SHELL         zsh, bash or fish (default: zsh)
+  --shell SHELL         zsh, bash or fish (empty uses the template default)
   --timezone ZONE       Time zone (default: UTC)
   --locale LOCALE       Locale (default: en_US.UTF-8)
   --keymap KEYMAP       Console keymap (default: us)
@@ -252,8 +252,8 @@ EOF
   host="${answer:-ojuny}"
   read -r -p "Account description [Primary account]: " answer
   full_name="${answer:-Primary account}"
-  read -r -p "Login shell [zsh]: " answer
-  shell="${answer:-zsh}"
+  read -r -p "Login shell (empty uses the template default): " answer
+  shell="${answer}"
   read -r -p "Time zone [UTC]: " answer
   timezone="${answer:-UTC}"
   read -r -p "Locale [en_US.UTF-8]: " answer
@@ -407,8 +407,7 @@ if [ -z "$full_name" ]; then
   full_name="${full_name:-Primary account}"
 fi
 if [ -z "$shell" ]; then
-  read -r -p "Login shell [zsh]: " shell
-  shell="${shell:-zsh}"
+  read -r -p "Login shell (empty uses the template default): " shell
 fi
 if [ -z "$timezone" ]; then
   read -r -p "Time zone [Europe/Amsterdam]: " timezone
