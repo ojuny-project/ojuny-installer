@@ -317,6 +317,12 @@
                   cmp packages/ojuny-calamares-extensions/modules/ojuny/flake_structure.py nixos/flake_structure.py
                   python3 tests/test-custom-route.py --root ${./.}
                   python3 tests/check-fixed-paths.py
+                  grep -q 'def installer_substituters' packages/ojuny-calamares-extensions/modules/ojuny/main.py
+                  grep -q 'NCD_ADDR' packages/ojuny-calamares-extensions/modules/ojuny/main.py
+                  if grep -q 'local?root=/ https://cache.nixos.org/' packages/ojuny-calamares-extensions/modules/ojuny/main.py; then
+                    echo "the installer hardcodes the public substituter instead of the discovery cache"
+                    exit 1
+                  fi
                   grep -q 'from install_guard import' packages/ojuny-calamares-extensions/modules/ojuny/main.py
                   grep -q 'install_guard.py' nixos/unattended-common.nix
                   grep -q 'build-dir' packages/ojuny-calamares-extensions/modules/ojuny/main.py
@@ -430,6 +436,21 @@
                     ${./scripts/make-unattended-iso.sh} \
                     ${./scripts/check-offline-install-closure.sh} \
                     ${./scripts/check-offline-install-vm.sh}
+                  touch $out
+                '';
+
+            unattended-imports =
+              pkgs.runCommand "check-ojuny-unattended-imports"
+                {
+                  nativeBuildInputs = [ pkgs.python3 ];
+                }
+                ''
+                  mkdir work
+                  ln -s ${./nixos/unattended-install.py} work/install.py
+                  cp ${./nixos/flake_structure.py} work/flake_structure.py
+                  cp ${./packages/ojuny-calamares-extensions/modules/ojuny/install_guard.py} work/install_guard.py
+                  cd work
+                  python3 -c 'import install'
                   touch $out
                 '';
 

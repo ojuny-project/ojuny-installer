@@ -348,6 +348,14 @@ def unobscure(value):
     )
 
 
+def installer_substituters():
+    local = "local?root=/"
+    if os.path.exists("/etc/ojuny/discovery"):
+        cache = os.environ.get("NCD_ADDR", "http://127.0.0.1:5055")
+        return "{} {}".format(local, cache)
+    return "{} https://cache.nixos.org/".format(local)
+
+
 def proxy_env(scratch=None):
     result = []
     for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
@@ -1263,7 +1271,10 @@ def rewrite_offline_inputs(staging):
                 path,
             ]
         ).strip()
-        node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        rewritten = {"type": "path", "path": path, "narHash": nar_hash}
+        if node["locked"].get("dir"):
+            rewritten["dir"] = node["locked"]["dir"]
+        node["locked"] = rewritten
     write_file(lock_path, json.dumps(lock, indent=2) + "\n")
     libcalamares.utils.debug(
         "Ojuny: rewrote {} flake inputs for offline evaluation".format(len(mapping))
@@ -1712,33 +1723,26 @@ def install():
     )
     required = set()
     total_items = 0
-    try:
-        total_items, required = measure_closure(
-            run_command_output,
-            root,
-            staging,
-            hostname,
-            env=[cmd("pkexec")] + proxy_env(scratch),
-        )
-    except Exception as error:
-        append_log("could not evaluate the target closure: {}".format(error))
     preload = []
     if offline_mode:
-        flake_inputs = read_paths("/etc/ojuny/flake-inputs")
-        target_preloads = read_paths("/etc/ojuny/target-toplevels")
-        if required:
-            target_preloads = filter_store_paths(
-                target_preloads,
-                required,
-                closure=target_closure_paths,
-            )
-        else:
-            append_log(
-                "target closure unavailable offline; the live store remains the substituter"
-            )
-            target_preloads = []
-        preload = flake_inputs + target_preloads
+        # Without network the target closure cannot be evaluated first, so
+        # copy the complete preload. Pruning here would leave the offline
+        # install without the store paths it was built to carry.
+        preload = read_paths("/etc/ojuny/flake-inputs") + read_paths(
+            "/etc/ojuny/target-toplevels"
+        )
         total_items = len(set(preload))
+    else:
+        try:
+            total_items, required = measure_closure(
+                run_command_output,
+                root,
+                staging,
+                hostname,
+                env=[cmd("pkexec")] + proxy_env(scratch),
+            )
+        except Exception as error:
+            append_log("could not evaluate the target closure: {}".format(error))
     append_log("install items={}".format(total_items))
     guard = ResourceGuard(root)
     try:
@@ -1838,7 +1842,7 @@ def install():
             ] + eval_args + [
                 "--option",
                 "substituters",
-                "local?root=/ https://cache.nixos.org/",
+                installer_substituters(),
                 "--option",
                 "require-sigs",
                 "false",
@@ -1893,7 +1897,7 @@ def install():
         system_path,
         "--option",
         "substituters",
-        "local?root=/ https://cache.nixos.org/",
+        installer_substituters(),
         "--option",
         "require-sigs",
         "false",

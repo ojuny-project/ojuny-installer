@@ -121,13 +121,13 @@ already present in the live store is copied into the target store instead of
 being built again. Signature checks are disabled for that local substituter;
 `cache.nixos.org` remains in the substituter list. The custom
 `nom-cache-discovery` fork is prebuilt with the other Ojuny packages, so the
-base template does not rebuild it on the target. In custom mode the prebuild
-and offline preload lists are filtered against the evaluated target closure.
-Shared prebuilt Ojuny packages are copied; only paths the custom system does
-not contain are dropped. When an offline custom install cannot evaluate the
-target closure, it copies the flake inputs and keeps the live ISO store as the
-substituter. A custom template that needs paths absent from the live store still
-needs network or a cache.
+base template does not rebuild it on the target. In online custom mode the
+prebuild list is filtered against the evaluated target closure. Shared prebuilt
+Ojuny packages are copied; only paths the custom system does not contain are
+dropped. The offline preload is never pruned: it copies the full flake inputs
+and target-toplevels, because the target closure cannot be evaluated without
+network. The live store remains the substituter. A custom template that needs
+paths absent from the live store still needs network or a cache.
 
 Before the build starts, and before the offline preload, the guard checks:
 

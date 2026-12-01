@@ -97,6 +97,8 @@ in
     proxy.wait = 240;
   };
 
+  environment.etc."ojuny/discovery".text = "";
+
   networking.networkmanager.wifi.powersave = false;
 
   # Live-only client patience for the installer. The cache daemon holds

@@ -17,20 +17,17 @@ let
     lib.filterAttrs (_: node: node ? locked && node.locked ? dir) lock.nodes
   );
 
+  # Keep the whole repository for a dir input. The subflake can import files
+  # above its own directory, so copying only the dir breaks relative paths.
   fetchLocked =
     locked:
     if locked ? dir then
-      builtins.path {
-        path = "${
-          builtins.fetchTree (
-            removeAttrs locked [
-              "dir"
-              "narHash"
-            ]
-          )
-        }/${locked.dir}";
-        name = "source";
-      }
+      builtins.fetchTree (
+        removeAttrs locked [
+          "dir"
+          "narHash"
+        ]
+      )
     else
       builtins.fetchTree locked;
 

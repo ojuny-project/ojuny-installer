@@ -13,6 +13,8 @@ import time
 import traceback
 from pathlib import Path
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 import flake_structure
 from install_guard import (
     GuardFailure,
@@ -996,88 +998,14 @@ def read_paths(name):
         return [line.strip() for line in handle if line.strip()]
 
 
-def is_install_item(path):
-    name = path.rsplit("/", 1)[-1]
-    return not name.endswith(".drv") and not name.endswith("-source")
-
-
-def target_closure_paths(target, host):
-    drv = output(
-        [
-            "nix",
-            "--extra-experimental-features",
-            "nix-command flakes",
-            "eval",
-            "--store",
-            MOUNT,
-            "--eval-store",
-            MOUNT,
-            "--raw",
-            '{}#nixosConfigurations."{}".config.system.build.toplevel.drvPath'.format(
-                target, host
-            ),
-        ]
-    ).splitlines()[-1].strip()
-    paths = output(
-        ["nix-store", "--store", MOUNT, "-qR", "--include-outputs", drv]
+def preload_store_paths(mount):
+    paths = read_paths("/etc/ojuny/flake-inputs") + read_paths(
+        "/etc/ojuny/target-toplevels"
     )
-    return {
-        line.strip()
-        for line in paths.splitlines()
-        if line.strip() and is_install_item(line.strip())
-    }
-
-
-def filter_store_paths(paths, required):
-    if not required:
-        return list(paths)
-    result = []
-    seen = set()
-    for path in paths:
-        candidates = [path]
-        if path not in required:
-            try:
-                candidates = [
-                    line.strip()
-                    for line in output(["nix-store", "-qR", path]).splitlines()
-                    if line.strip()
-                ]
-            except subprocess.CalledProcessError:
-                candidates = [path]
-        for candidate in candidates:
-            if candidate in required and candidate not in seen:
-                seen.add(candidate)
-                result.append(candidate)
-    return result
-
-
-def preload_store_paths(mount, target, host):
-    flake_inputs = read_paths("/etc/ojuny/flake-inputs")
-    target_paths = read_paths("/etc/ojuny/target-toplevels")
-    if not flake_inputs and not target_paths:
+    if not paths:
         return
-
-    if flake_inputs:
-        log("preloading {} flake inputs".format(len(flake_inputs)))
-        run(["nix", "copy", "--no-check-sigs", "--to", mount] + flake_inputs)
-
-    if not target_paths:
-        return
-
-    try:
-        required = target_closure_paths(target, host)
-    except Exception as error:
-        log("target closure unavailable; the live store remains the substituter: {}".format(error))
-        required = set()
-
-    if required:
-        target_paths = filter_store_paths(target_paths, required)
-    else:
-        target_paths = []
-
-    if target_paths:
-        log("preloading {} target store paths".format(len(target_paths)))
-        run(["nix", "copy", "--no-check-sigs", "--to", mount] + target_paths)
+    log("preloading {} store paths".format(len(paths)))
+    run(["nix", "copy", "--no-check-sigs", "--to", mount] + paths)
 
 
 def rewrite_offline_inputs(flake):
@@ -1107,7 +1035,10 @@ def rewrite_offline_inputs(flake):
                 path,
             ]
         )
-        node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        rewritten = {"type": "path", "path": path, "narHash": nar_hash}
+        if node["locked"].get("dir"):
+            rewritten["dir"] = node["locked"]["dir"]
+        node["locked"] = rewritten
     with open(lock_path, "w") as handle:
         json.dump(lock, handle, indent=2)
         handle.write("\n")
@@ -1212,7 +1143,7 @@ def install():
 
     if OFFLINE:
         phase("preloading offline store")
-        preload_store_paths(MOUNT, target, host)
+        preload_store_paths(MOUNT)
 
     guard = ResourceGuard(MOUNT)
     try:
