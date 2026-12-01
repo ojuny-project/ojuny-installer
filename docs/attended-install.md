@@ -124,9 +124,10 @@ being built again. Signature checks are disabled for that local substituter;
 base template does not rebuild it on the target. In online custom mode the
 prebuild list is filtered against the evaluated target closure. Shared prebuilt
 Ojuny packages are copied; only paths the custom system does not contain are
-dropped. The offline preload is never pruned: it copies the full flake inputs
-and target-toplevels, because the target closure cannot be evaluated without
-network. The live store remains the substituter. A custom template that needs
+dropped. The offline preload copies the flake inputs and the target system
+toplevels, not the build frontier. The ISO store keeps the frontier and the
+live store remains the substituter, so build-time paths are copied on demand
+instead of being pushed to the target up front. A custom template that needs
 paths absent from the live store still needs network or a cache.
 
 Before the build starts, and before the offline preload, the guard checks:

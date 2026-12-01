@@ -41,6 +41,15 @@ TARGET_GID = 100
 LOG_SAVED = False
 
 
+def installer_substituters():
+    local = "local?root=/"
+    if OFFLINE:
+        return local
+    if DISCOVERY:
+        return "{} {}".format(local, os.environ.get("NCD_ADDR", "http://127.0.0.1:5055"))
+    return "{} https://cache.nixos.org/".format(local)
+
+
 def log(message):
     print(message, flush=True)
 
@@ -296,9 +305,6 @@ def disk_candidates(settings):
             reason = "live install medium"
         else:
             for child in children(node):
-                if (child.get("fstype") or "").lower() == "vfat":
-                    reason = "contains an existing vfat partition"
-                    break
                 if any(child.get("mountpoints") or []):
                     reason = "contains a mounted partition"
                     break
@@ -329,7 +335,7 @@ def resolve_disk(settings):
     candidates = disk_candidates(settings)
     if not candidates:
         raise RuntimeError(
-            "no eligible target disk found; connect an internal disk without a vfat partition"
+            "no eligible target disk found; connect an internal disk"
         )
     if len(candidates) == 1:
         candidate = candidates[0]
@@ -1200,6 +1206,12 @@ def install():
         "--eval-store",
         MOUNT,
         "--option",
+        "substituters",
+        installer_substituters(),
+        "--option",
+        "require-sigs",
+        "false",
+        "--option",
         "build-dir",
         "/nix/var/nix/builds",
         "--out-link",
@@ -1225,6 +1237,12 @@ def install():
         MOUNT,
         "--system",
         system_path,
+        "--option",
+        "substituters",
+        installer_substituters(),
+        "--option",
+        "require-sigs",
+        "false",
         "--option",
         "build-dir",
         "/nix/var/nix/builds",
@@ -1266,7 +1284,8 @@ def failure_shell():
         os.dup2(tty, 2)
     except OSError:
         pass
-    os.execv("/bin/bash", ["/bin/bash", "-i"])
+    bash = shutil.which("bash") or "/run/current-system/sw/bin/bash"
+    os.execv(bash, [bash, "-i"])
 
 
 def main():

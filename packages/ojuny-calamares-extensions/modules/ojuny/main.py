@@ -1729,9 +1729,9 @@ def install():
     total_items = 0
     preload = []
     if offline_mode:
-        # Without network the target closure cannot be evaluated first, so
-        # copy the complete preload. Pruning here would leave the offline
-        # install without the store paths it was built to carry.
+        # The target-toplevels list carries the system toplevels, not the build
+        # frontier. The frontier stays in the live store and is substituted on
+        # demand, so the target is not filled with every path the ISO can seed.
         preload = read_paths("/etc/ojuny/flake-inputs") + read_paths(
             "/etc/ojuny/target-toplevels"
         )

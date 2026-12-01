@@ -439,6 +439,17 @@
                   grep -q 'refusing to wipe read-only disk' ${./nixos/unattended-install.py}
                   grep -q 'refusing to wipe USB or external disk' ${./nixos/unattended-install.py}
                   grep -q 'refusing to wipe the live install medium' ${./nixos/unattended-install.py}
+                  grep -q 'refusing to wipe mounted disk' ${./nixos/unattended-install.py}
+                  grep -q 'contains a mounted partition' ${./nixos/unattended-install.py}
+                  grep -q 'shutil.which("bash")' ${./nixos/unattended-install.py}
+                  if grep -q '"/bin/bash"' ${./nixos/unattended-install.py}; then
+                    echo "the unattended installer execs /bin/bash, which does not exist on NixOS"
+                    exit 1
+                  fi
+                  if grep -q 'vfat partition' ${./nixos/unattended-install.py}; then
+                    echo "the unattended installer rejects a disk because of its existing partitions"
+                    exit 1
+                  fi
                   shellcheck -S warning \
                     ${./scripts/make-unattended-iso.sh} \
                     ${./scripts/check-offline-install-closure.sh} \

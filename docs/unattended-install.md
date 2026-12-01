@@ -106,14 +106,16 @@ disk = "auto";
 firmware = "auto";
 ```
 
-At boot the installer lists disks and rejects any disk that is:
+At boot the installer lists whole internal disks and rejects any disk that is:
 
 - removable or connected over USB
 - read-only
 - smaller than 8 GiB
 - the live install medium
 - mounted or containing a mounted partition
-- containing an existing vfat partition
+
+Existing partitions, including a vfat ESP and a previous system, do not make a
+disk ineligible. The target is always wiped.
 
 If exactly one eligible disk remains, it is selected after the countdown. If
 several remain, the installer shows a console menu with the device path, size

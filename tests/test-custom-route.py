@@ -42,6 +42,8 @@ def main():
         "packages/ojuny-calamares-extensions/modules/ojuny/install_progress.py",
     )
     unattended = read(root, "nixos/unattended-install.py")
+    full_iso = read(root, "nixos/full-iso.nix")
+    full_unattended = read(root, "nixos/full-unattended.nix")
     users_conf = read(
         root,
         "packages/ojuny-calamares-extensions/config/modules/users.conf",
@@ -105,6 +107,20 @@ def main():
     require(unattended, "def run_flake_app(", "unattended-install.py", errors)
     require(unattended, "def preload_store_paths(", "unattended-install.py", errors)
     require(unattended, "/etc/ojuny/target-toplevels", "unattended-install.py", errors)
+    require(unattended, "def installer_substituters(", "unattended-install.py", errors)
+    require(unattended, "local?root=/", "unattended-install.py", errors)
+    reject(
+        full_iso,
+        "config.ojuny.preloadPaths",
+        "full-iso.nix",
+        errors,
+    )
+    reject(
+        full_unattended,
+        "config.ojuny.preloadPaths",
+        "full-unattended.nix",
+        errors,
+    )
     require(unattended, 'rewritten["dir"]', "unattended-install.py", errors)
     reject(unattended, 'or "zsh"', "unattended-install.py", errors)
     require(unattended, '("bash", "bash-interactive")', "unattended-install.py", errors)

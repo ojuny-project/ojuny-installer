@@ -95,7 +95,10 @@ for name, path in json.loads(mapping).items():
         ["nix", "--extra-experimental-features", "nix-command", "hash", "path", "--sri", path],
         text=True,
     ).strip()
-    node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+    rewritten = {"type": "path", "path": path, "narHash": nar_hash}
+    if node["locked"].get("dir"):
+        rewritten["dir"] = node["locked"]["dir"]
+    node["locked"] = rewritten
 with open(lock_path, "w") as handle:
     json.dump(lock, handle, indent=2)
     handle.write("\n")

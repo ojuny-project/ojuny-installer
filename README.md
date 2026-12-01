@@ -78,10 +78,11 @@ passes no shell unless you select one, `ojuny-template` sets zsh, and
 `ojuny-minimal-template` leaves the shell out so NixOS uses bash. The prebuilt Ojuny packages are filtered against the
 custom target closure: shared packages such as Dux, Mango and the settings GUI
 are copied from the ISO, and only paths the custom system does not use are
-dropped. The offline preload is never pruned; it copies the full flake inputs
-and target-toplevels because the target closure cannot be evaluated without
-network. A custom template that needs paths absent from the live store still
-needs network or a cache. When a module does not exist, the fallback is
+dropped. The offline preload copies the flake inputs and the target system
+toplevels, not the build frontier. The ISO store keeps the frontier and the
+live store remains the substituter, so build-time paths are copied on demand
+instead of being pushed to the target up front. A custom template that needs
+paths absent from the live store still needs network or a cache. When a module does not exist, the fallback is
 `modules/00-hardware.nix`, `modules/00-user.nix` and `modules/00-host.nix`.
 The attended installer also registers `nixosConfigurations.<hostname>`. The
 unattended installer updates the discovered host module when the template
