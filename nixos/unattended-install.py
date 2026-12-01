@@ -492,7 +492,10 @@ def detect_shell(root):
         return None
     with open(paths[0]) as handle:
         match = re.search(r'shell\s*=\s*pkgs\.([A-Za-z0-9_-]+)\s*;', handle.read())
-    return match.group(1) if match else None
+    shell = match.group(1) if match else None
+    if shell in ("bash", "bash-interactive"):
+        return None
+    return shell
 
 
 def clean_flake(target):
@@ -627,7 +630,7 @@ def apply_user_settings(root, settings):
             "SSH keys",
         )
 
-    if settings.get("shell"):
+    if settings.get("shell") and settings["shell"] != "bash":
         text = replace_once(
             text,
             r'shell\s*=\s*pkgs\.[A-Za-z0-9_-]+\s*;',

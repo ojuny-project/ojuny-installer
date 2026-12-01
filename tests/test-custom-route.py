@@ -42,6 +42,10 @@ def main():
         "packages/ojuny-calamares-extensions/modules/ojuny/install_progress.py",
     )
     unattended = read(root, "nixos/unattended-install.py")
+    users_conf = read(
+        root,
+        "packages/ojuny-calamares-extensions/config/modules/users.conf",
+    )
     unattended_common = read(root, "nixos/unattended-common.nix")
     make_unattended = read(root, "scripts/make-unattended-iso.sh")
     attended_doc = read(root, "docs/attended-install.md")
@@ -81,6 +85,10 @@ def main():
     require(main, "shell = None", "main.py", errors)
     reject(main, 'shell = "zsh"', "main.py", errors)
     reject(main, 'or "zsh"', "main.py", errors)
+    require(main, '("zsh", "fish")', "main.py", errors)
+    reject(main, '("zsh", "bash", "fish")', "main.py", errors)
+    require(main, 'shell != "bash"', "main.py", errors)
+    require(users_conf, 'shell: ""', "users.conf", errors)
     require(main, 'rewritten["dir"]', "main.py", errors)
     require(
         read(root, "nixos/offline.nix"),
@@ -99,6 +107,13 @@ def main():
     require(unattended, "/etc/ojuny/target-toplevels", "unattended-install.py", errors)
     require(unattended, 'rewritten["dir"]', "unattended-install.py", errors)
     reject(unattended, 'or "zsh"', "unattended-install.py", errors)
+    require(unattended, '("bash", "bash-interactive")', "unattended-install.py", errors)
+    require(
+        unattended,
+        'settings["shell"] != "bash"',
+        "unattended-install.py",
+        errors,
+    )
     reject(unattended, "prepared", "unattended-install.py", errors)
     require(unattended_common, '"custom"', "unattended-common.nix", errors)
     reject(unattended_common, '"prepared"', "unattended-common.nix", errors)
