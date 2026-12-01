@@ -384,11 +384,36 @@ def write_runtime_disk_config(disk):
     return path
 
 
+def disk_node(disk):
+    report = json.loads(
+        output(["lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,RM,RO,TRAN"])
+    )
+    target = os.path.realpath(disk)
+    for node in report.get("blockdevices", []):
+        if node.get("type") != "disk":
+            continue
+        if os.path.realpath(node.get("path") or "") == target:
+            return node
+    return None
+
+
 def validate_disk(disk):
     wait_for_disk(disk)
 
     if not stat.S_ISBLK(os.stat(disk).st_mode):
         raise RuntimeError("not a block device: {}".format(disk))
+
+    node = disk_node(disk)
+    if node is None:
+        raise RuntimeError("not a whole disk: {}".format(disk))
+    if node.get("rm"):
+        raise RuntimeError("refusing to wipe removable media: {}".format(disk))
+    if node.get("ro"):
+        raise RuntimeError("refusing to wipe read-only disk: {}".format(disk))
+    if (node.get("tran") or "").lower() == "usb":
+        raise RuntimeError("refusing to wipe USB or external disk: {}".format(disk))
+    if os.path.realpath(disk) in live_medium_disks():
+        raise RuntimeError("refusing to wipe the live install medium: {}".format(disk))
 
     if is_mounted(disk):
         raise RuntimeError("refusing to wipe mounted disk: {}".format(disk))
@@ -1090,6 +1115,7 @@ def install():
             "disko",
             "--mode",
             "destroy,format,mount",
+            "--yes-wipe-all-disks",
             "--root-mountpoint",
             MOUNT,
             disk_config,

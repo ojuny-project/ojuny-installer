@@ -122,7 +122,9 @@ and model, and requires an explicit number. If none remain, it fails to tty1.
 Firmware is selected from `/sys/firmware/efi`: systemd-boot on UEFI, GRUB on
 BIOS. The disko layout always creates both the ESP and the BIOS boot partition.
 
-An explicit `/dev/...` value bypasses the filters and is used as-is.
+An explicit `/dev/...` value skips the candidate list but is still validated
+against the same rejections before disko runs. disko is invoked with
+`--yes-wipe-all-disks`, so the wipe itself needs no console confirmation.
 
 ## Install log
 

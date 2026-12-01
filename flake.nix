@@ -433,6 +433,11 @@
                 ''
                   python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' \
                     ${./nixos/unattended-install.py}
+                  grep -q -- '--yes-wipe-all-disks' ${./nixos/unattended-install.py}
+                  grep -q 'refusing to wipe removable media' ${./nixos/unattended-install.py}
+                  grep -q 'refusing to wipe read-only disk' ${./nixos/unattended-install.py}
+                  grep -q 'refusing to wipe USB or external disk' ${./nixos/unattended-install.py}
+                  grep -q 'refusing to wipe the live install medium' ${./nixos/unattended-install.py}
                   shellcheck -S warning \
                     ${./scripts/make-unattended-iso.sh} \
                     ${./scripts/check-offline-install-closure.sh} \
