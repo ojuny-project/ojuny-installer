@@ -384,6 +384,7 @@
                   grep -q 'm_alongsideSwapChoiceComboBox' ${./packages/calamares-ojuny-esp.patch}
                   test -f ${./packages/kpmcore-luks2-sector-size.patch}
                   grep -q 'BLKSSZGET' ${./packages/kpmcore-luks2-sector-size.patch}
+                  yq -e '.hostname.location != "None"' ${ojuny-calamares-extensions}/etc/calamares/modules/users.conf
                   yq -e '.requirements.requiredStorage == 30' ${ojuny-calamares-extensions}/etc/calamares/modules/welcome.conf
                   yq -e '.requirements.required | contains(["storage"]) | not' ${ojuny-calamares-extensions}/etc/calamares/modules/welcome.conf
                   yq -e '.efi.recommendedSize == "4GiB"' ${ojuny-calamares-extensions}/etc/calamares/modules/partition.conf
