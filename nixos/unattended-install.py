@@ -1227,6 +1227,12 @@ def install():
     os.makedirs(scratch, exist_ok=True)
     out_link = os.path.join(scratch, "toplevel")
 
+    build_dir = "/nix/var/nix/builds"
+    target_build_dir = os.path.join(MOUNT, "nix/var/nix/builds")
+    os.makedirs(build_dir, exist_ok=True)
+    os.makedirs(target_build_dir, exist_ok=True)
+    run(["mount", "--bind", target_build_dir, build_dir])
+
     phase("building the target system")
     build_command = [
         "env",
@@ -1248,7 +1254,7 @@ def install():
         "false",
         "--option",
         "build-dir",
-        "/nix/var/nix/builds",
+        build_dir,
         "--option",
         "max-jobs",
         str(build_jobs),
@@ -1286,7 +1292,7 @@ def install():
         "false",
         "--option",
         "build-dir",
-        "/nix/var/nix/builds",
+        build_dir,
         "--option",
         "max-jobs",
         str(build_jobs),
@@ -1296,6 +1302,7 @@ def install():
     ]
     run_logged(install_command, guard=guard)
     phase("nixos-install finished")
+    run(["umount", build_dir])
 
     shell = detect_shell(target)
     home = os.path.join(MOUNT, "home", username)

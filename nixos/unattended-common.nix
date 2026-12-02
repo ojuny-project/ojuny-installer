@@ -102,6 +102,8 @@ let
   ];
 in
 {
+  imports = [ ./debug.nix ];
+
   system.nixos.distroName = "Ojuny";
 
   nix.settings.experimental-features = [

@@ -16,9 +16,9 @@ let
   # Non-flake inputs are plain source trees. Point them at the full repository
   # so they can be rewritten to path locks without a dir.
   nonFlakeInputPaths = lib.mapAttrs (_: node: toString (fetchLocked node.locked)) (
-    lib.filterAttrs
-      (_: node: node ? locked && node.locked ? narHash && !(node.flake or true))
-      lock.nodes
+    lib.filterAttrs (
+      _: node: node ? locked && node.locked ? narHash && !(node.flake or true)
+    ) lock.nodes
   );
 
   # Keep the whole repository for a dir input. The subflake can import files
