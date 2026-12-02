@@ -1254,6 +1254,71 @@ def preload_store_paths(root, paths, progress, start, end):
         raise RuntimeError("nix copy failed:\n{}".format("\n".join(output)))
 
 
+def rewrite_offline_inputs(staging):
+    mapping_path = "/etc/ojuny/flake-input-paths"
+    lock_path = os.path.join(staging, "flake.lock")
+    flake_path = os.path.join(staging, "flake.nix")
+    if not os.path.exists(mapping_path) or not os.path.exists(lock_path):
+        return None
+    with open(mapping_path) as handle:
+        mapping = json.load(handle)
+    if not mapping:
+        return None
+    with open(lock_path) as handle:
+        original_lock = handle.read()
+    lock = json.loads(original_lock)
+    original_flake = None
+    flake_text = None
+    if os.path.exists(flake_path):
+        with open(flake_path) as handle:
+            flake_text = handle.read()
+        original_flake = flake_text
+    for name, path in mapping.items():
+        node = lock.get("nodes", {}).get(name)
+        if node is None or "locked" not in node:
+            continue
+        nar_hash = run_command_output(
+            [
+                cmd("nix"),
+                "--extra-experimental-features",
+                "nix-command",
+                "hash",
+                "path",
+                "--sri",
+                path,
+            ]
+        ).strip()
+        node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        if flake_text is not None:
+            pattern = (
+                r"(?s)(\b"
+                + re.escape(name)
+                + r"\s*=\s*\{.*?url\s*=\s*\")[^\"]*(\")"
+            )
+            flake_text = re.sub(
+                pattern,
+                r"\1path:{}\2".format(path),
+                flake_text,
+                count=1,
+            )
+    write_file(lock_path, json.dumps(lock, indent=2) + "\n")
+    if flake_text is not None:
+        write_file(flake_path, flake_text)
+    libcalamares.utils.debug(
+        "Ojuny: rewrote {} flake inputs for offline evaluation".format(len(mapping))
+    )
+    return lock_path, original_lock, flake_path, original_flake
+
+
+def restore_offline_inputs(rewrite):
+    if rewrite is None:
+        return
+    lock_path, original_lock, flake_path, original_flake = rewrite
+    write_file(lock_path, original_lock)
+    if flake_path is not None and original_flake is not None:
+        write_file(flake_path, original_flake)
+
+
 def reject_reused_windows_esp(root):
     for mount in ("boot", "efi", "boot/efi"):
         marker = os.path.join(root, mount, "EFI/Microsoft/Boot/bootmgfw.efi")
@@ -1791,6 +1856,10 @@ def install():
         [],
     ]
 
+    offline_rewrite = None
+    if offline_mode:
+        offline_rewrite = rewrite_offline_inputs(staging)
+
     try:
         for index, eval_args in enumerate(routes):
             if eval_args and eval_args[1] == eval_store:
@@ -1843,6 +1912,7 @@ def install():
             run_command([cmd("pkexec"), cmd("umount"), build_dir])
         except Exception as error:
             append_log("could not unmount {}: {}".format(build_dir, error))
+        restore_offline_inputs(offline_rewrite)
 
     system_path = os.readlink(out_link)
     if not os.path.isabs(system_path):

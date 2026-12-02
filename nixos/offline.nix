@@ -13,8 +13,12 @@ let
     builtins.attrValues lock.nodes
   );
 
-  dirInputPaths = lib.mapAttrs (_: node: toString (fetchLocked node.locked)) (
-    lib.filterAttrs (_: node: node ? locked && node.locked ? dir) lock.nodes
+  # Non-flake inputs are plain source trees. Point them at the full repository
+  # so they can be rewritten to path locks without a dir.
+  nonFlakeInputPaths = lib.mapAttrs (_: node: toString (fetchLocked node.locked)) (
+    lib.filterAttrs
+      (_: node: node ? locked && node.locked ? narHash && !(node.flake or true))
+      lock.nodes
   );
 
   # Keep the whole repository for a dir input. The subflake can import files
@@ -45,7 +49,7 @@ in
 
   environment.etc."ojuny/flake-inputs".text = lib.concatMapStrings (path: path + "\n") flakeInputs;
 
-  environment.etc."ojuny/flake-input-paths".text = builtins.toJSON dirInputPaths;
+  environment.etc."ojuny/flake-input-paths".text = builtins.toJSON nonFlakeInputPaths;
 
   isoImage.storeContents = lib.mkAfter (flakeInputs ++ config.ojuny.preloadPaths);
 

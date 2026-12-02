@@ -1054,6 +1054,7 @@ def preload_store_paths(mount):
 def rewrite_offline_inputs(flake):
     mapping_path = "/etc/ojuny/flake-input-paths"
     lock_path = os.path.join(flake, "flake.lock")
+    flake_path = os.path.join(flake, "flake.nix")
     if not os.path.exists(mapping_path) or not os.path.exists(lock_path):
         return None
     with open(mapping_path) as handle:
@@ -1061,8 +1062,14 @@ def rewrite_offline_inputs(flake):
     if not mapping:
         return None
     with open(lock_path) as handle:
-        original = handle.read()
-    lock = json.loads(original)
+        original_lock = handle.read()
+    lock = json.loads(original_lock)
+    original_flake = None
+    flake_text = None
+    if os.path.exists(flake_path):
+        with open(flake_path) as handle:
+            flake_text = handle.read()
+        original_flake = flake_text
     for name, path in mapping.items():
         node = lock.get("nodes", {}).get(name)
         if node is None or "locked" not in node:
@@ -1078,23 +1085,38 @@ def rewrite_offline_inputs(flake):
                 path,
             ]
         )
-        rewritten = {"type": "path", "path": path, "narHash": nar_hash}
-        if node["locked"].get("dir"):
-            rewritten["dir"] = node["locked"]["dir"]
-        node["locked"] = rewritten
+        node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        if flake_text is not None:
+            pattern = (
+                r"(?s)(\b"
+                + re.escape(name)
+                + r"\s*=\s*\{.*?url\s*=\s*\")[^\"]*(\")"
+            )
+            flake_text = re.sub(
+                pattern,
+                r"\1path:{}\2".format(path),
+                flake_text,
+                count=1,
+            )
     with open(lock_path, "w") as handle:
         json.dump(lock, handle, indent=2)
         handle.write("\n")
+    if flake_text is not None:
+        with open(flake_path, "w") as handle:
+            handle.write(flake_text)
     log("rewrote {} flake inputs for offline evaluation".format(len(mapping)))
-    return lock_path, original
+    return lock_path, original_lock, flake_path, original_flake
 
 
 def restore_offline_inputs(rewrite):
     if rewrite is None:
         return
-    lock_path, original = rewrite
+    lock_path, original_lock, flake_path, original_flake = rewrite
     with open(lock_path, "w") as handle:
-        handle.write(original)
+        handle.write(original_lock)
+    if flake_path is not None and original_flake is not None:
+        with open(flake_path, "w") as handle:
+            handle.write(original_flake)
 
 
 def install():
@@ -1237,7 +1259,11 @@ def install():
         out_link,
         '{}#nixosConfigurations."{}".config.system.build.toplevel'.format(target, host),
     ]
-    run_logged(build_command, guard=guard)
+    offline_rewrite = rewrite_offline_inputs(target) if OFFLINE else None
+    try:
+        run_logged(build_command, guard=guard)
+    finally:
+        restore_offline_inputs(offline_rewrite)
 
     system_path = os.readlink(out_link)
     if not os.path.isabs(system_path):

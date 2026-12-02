@@ -602,24 +602,17 @@
       }
     },
     "firefox-addons": {
-      "inputs": {
-        "nixpkgs": [
-          "ojuny-template",
-          "nixpkgs"
-        ]
-      },
+      "flake": false,
       "locked": {
-        "dir": "pkgs/firefox-addons",
-        "lastModified": 1795603447,
-        "narHash": "sha256-jr22Koa5st3EoDs2BgnVTCLCILz0PNIRxv1jdhKGheo=",
+        "lastModified": 1796184166,
+        "narHash": "sha256-zH5Jjwn2oqjmYkR2R+2Wsa4WqtWNtuOH7J/ZtscXKjo=",
         "ref": "refs/heads/master",
-        "rev": "116ef18d400f41ecefeb2d378588503847aec1cf",
-        "revCount": 5068,
+        "rev": "ad5241ce812dc1ef946ea68160c148edf424db9a",
+        "revCount": 5080,
         "type": "git",
         "url": "https://gitlab.com/rycee/nur-expressions"
       },
       "original": {
-        "dir": "pkgs/firefox-addons",
         "type": "git",
         "url": "https://gitlab.com/rycee/nur-expressions"
       }
@@ -1858,11 +1851,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1796223740,
-        "narHash": "sha256-hCFxP39HfG+Ds8GDIPBO3AIh2DRaoFodWdBTv7Qxjmc=",
+        "lastModified": 1796226220,
+        "narHash": "sha256-Bg4BKzYZla0KXqjqmXJh9sR+Uk1w7seH47lyNRnSnrM=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "2308b132907129dd289183b09d01473f27813ec3",
+        "rev": "a4ebb9b8a135f8a6773265ddbcfb29fb0d419fdd",
         "type": "github"
       },
       "original": {

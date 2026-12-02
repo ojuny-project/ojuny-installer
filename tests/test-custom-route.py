@@ -94,10 +94,17 @@ def main():
     require(main, '"max-jobs"', "main.py", errors)
     require(main, '"cores"', "main.py", errors)
     require(users_conf, 'shell: ""', "users.conf", errors)
-    require(main, 'rewritten["dir"]', "main.py", errors)
+    require(main, "rewrite_offline_inputs(", "main.py", errors)
+    reject(main, 'rewritten["dir"]', "main.py", errors)
     require(
         read(root, "nixos/offline.nix"),
-        "Keep the whole repository for a dir input",
+        "nonFlakeInputPaths",
+        "nixos/offline.nix",
+        errors,
+    )
+    require(
+        read(root, "nixos/offline.nix"),
+        "!(node.flake or true)",
         "nixos/offline.nix",
         errors,
     )
@@ -128,7 +135,8 @@ def main():
         "full-unattended.nix",
         errors,
     )
-    require(unattended, 'rewritten["dir"]', "unattended-install.py", errors)
+    require(unattended, "rewrite_offline_inputs(", "unattended-install.py", errors)
+    reject(unattended, 'rewritten["dir"]', "unattended-install.py", errors)
     reject(unattended, 'or "zsh"', "unattended-install.py", errors)
     require(unattended, '("bash", "bash-interactive")', "unattended-install.py", errors)
     require(

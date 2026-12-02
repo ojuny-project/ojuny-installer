@@ -62,6 +62,34 @@ cat >"$work/flake/modules/07-system/00-hardware.nix" <<'EOF'
 }
 EOF
 
+python3 - "$work/flake" "$FLAKE_INPUT_PATHS" <<'PY'
+import json
+import re
+import subprocess
+import sys
+
+root, mapping = sys.argv[1], json.loads(sys.argv[2])
+lock_path = root + "/flake.lock"
+flake_path = root + "/flake.nix"
+lock = json.load(open(lock_path))
+flake_text = open(flake_path).read()
+for name, path in mapping.items():
+    node = lock["nodes"].get(name)
+    if node is None or "locked" not in node:
+        continue
+    nar_hash = subprocess.check_output(
+        ["nix", "--extra-experimental-features", "nix-command", "hash", "path", "--sri", path],
+        text=True,
+    ).strip()
+    node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+    pattern = r"(?s)(\b" + re.escape(name) + r"\s*=\s*\{.*?url\s*=\s*\")[^\"]*(\")"
+    flake_text = re.sub(pattern, r"\1path:{}\2".format(path), flake_text, count=1)
+with open(lock_path, "w") as handle:
+    json.dump(lock, handle, indent=2)
+    handle.write("\n")
+open(flake_path, "w").write(flake_text)
+PY
+
 mapfile -t flakeInputs < <(grep -v '^$' <<<"$FLAKE_INPUTS" | sort -u)
 if [ "${#flakeInputs[@]}" -eq 0 ]; then
   echo "check-offline-install-closure: FLAKE_INPUTS is empty" >&2
@@ -81,27 +109,6 @@ for source in "${storePaths[@]}"; do
   printf '%s\n%s\n0\n\n0\n' "$source" "$(nix-hash --type sha256 --base16 "$source")" >>"$database"
 done
 nix-store --store "$work/target" --load-db <"$database"
-
-python3 - "$work/flake/flake.lock" "$FLAKE_INPUT_PATHS" <<'PY'
-import json
-import subprocess
-import sys
-
-lock_path, mapping = sys.argv[1], sys.argv[2]
-lock = json.load(open(lock_path))
-for name, path in json.loads(mapping).items():
-    node = lock["nodes"].get(name)
-    if node is None or "locked" not in node:
-        continue
-    nar_hash = subprocess.check_output(
-        ["nix", "--extra-experimental-features", "nix-command", "hash", "path", "--sri", path],
-        text=True,
-    ).strip()
-    node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
-with open(lock_path, "w") as handle:
-    json.dump(lock, handle, indent=2)
-    handle.write("\n")
-PY
 
 nix --extra-experimental-features "nix-command flakes" eval \
   --store "$work/target" \
