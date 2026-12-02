@@ -136,7 +136,11 @@ Before the build starts, and before the offline preload, the guard checks:
   from the closure item count (8 MiB per missing item, 4 GiB scratch budget),
   with 1 GiB kept in reserve,
 - free space on the live filesystem (256 MiB reserve),
-- `MemAvailable` (64 MiB floor).
+- `MemAvailable` (64 MiB floor),
+- build parallelism from `MemTotal`: 1 job and 1 core below 8 GiB, 1 job and
+  up to 2 cores below 24 GiB, 1 job and up to 4 cores below 48 GiB, then up to
+  2 jobs and 4 cores. The same `max-jobs` and `cores` values are passed to
+  `nix build` and `nixos-install`.
 
 During the target build and `nixos-install`, the five second heartbeat samples
 the same values and counts live descendants of the Nix process. The install

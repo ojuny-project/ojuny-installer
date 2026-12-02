@@ -90,6 +90,9 @@ def main():
     require(main, '("zsh", "fish")', "main.py", errors)
     reject(main, '("zsh", "bash", "fish")', "main.py", errors)
     require(main, 'shell != "bash"', "main.py", errors)
+    require(main, "build_limits(", "main.py", errors)
+    require(main, '"max-jobs"', "main.py", errors)
+    require(main, '"cores"', "main.py", errors)
     require(users_conf, 'shell: ""', "users.conf", errors)
     require(main, 'rewritten["dir"]', "main.py", errors)
     require(
@@ -109,6 +112,10 @@ def main():
     require(unattended, "/etc/ojuny/target-toplevels", "unattended-install.py", errors)
     require(unattended, "def installer_substituters(", "unattended-install.py", errors)
     require(unattended, "local?root=/", "unattended-install.py", errors)
+    require(unattended, "users.allowNoPasswordLogin", "unattended-install.py", errors)
+    require(unattended, "build_limits(", "unattended-install.py", errors)
+    require(unattended, '"max-jobs"', "unattended-install.py", errors)
+    require(unattended, '"cores"', "unattended-install.py", errors)
     reject(
         full_iso,
         "config.ojuny.preloadPaths",

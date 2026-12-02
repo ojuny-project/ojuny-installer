@@ -66,6 +66,12 @@ The ISO is copied to `./result-unattended/`.
    to the target user.
 10. The machine reboots or powers off.
 
+Build parallelism is capped from `MemTotal` the same way as the attended
+installer: 1 job and 1 core below 8 GiB, 1 job and up to 2 cores below 24 GiB,
+1 job and up to 4 cores below 48 GiB, then up to 2 jobs and 4 cores. The same
+`max-jobs` and `cores` values are passed to the target build and
+`nixos-install`.
+
 On failure the service prints the error and starts a shell on tty1. The target
 is not rebooted automatically.
 
@@ -79,7 +85,10 @@ the normal substituters.
 ## Settings
 
 The settings are stored in a temporary flake input. They never enter the
-repository. The password is hashed with `mkpasswd` before the ISO is built.
+repository. The password is hashed with `mkpasswd` before the ISO is built. If
+no password and no SSH key are set, the installer sets
+`users.allowNoPasswordLogin` so NixOS accepts the intentionally locked account
+instead of refusing the build.
 
 - `mode`: `custom` or `bundled`. Both write the account, hostname and hardware
   into the installed flake; `custom` prefers the template's own preparation

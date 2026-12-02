@@ -18,7 +18,13 @@ import libcalamares
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flake_structure
-from install_guard import GuardFailure, ResourceGuard, estimate_install_bytes, signal_tree
+from install_guard import (
+    GuardFailure,
+    ResourceGuard,
+    build_limits,
+    estimate_install_bytes,
+    signal_tree,
+)
 from install_progress import (
     InstallProgress,
     filter_store_paths,
@@ -1755,6 +1761,10 @@ def install():
         append_log("resource preflight failed: {}".format(error))
         raise RuntimeError("Ojuny cannot start the install: {}".format(error))
     append_log("resource preflight: {}".format(guard.describe()))
+    build_jobs, build_cores = build_limits()
+    append_log(
+        "build limits: max-jobs={} cores={}".format(build_jobs, build_cores)
+    )
 
     copy_progress = InstallProgress(0, hold_until_expected=True)
     copy_progress.start()
@@ -1853,6 +1863,12 @@ def install():
                 "--option",
                 "build-dir",
                 build_dir,
+                "--option",
+                "max-jobs",
+                str(build_jobs),
+                "--option",
+                "cores",
+                str(build_cores),
                 "--out-link",
                 out_link,
                 installable,
@@ -1908,6 +1924,12 @@ def install():
         "--option",
         "build-dir",
         "/nix/var/nix/builds",
+        "--option",
+        "max-jobs",
+        str(build_jobs),
+        "--option",
+        "cores",
+        str(build_cores),
     ]
 
     exit_code, output = stream_with_progress(

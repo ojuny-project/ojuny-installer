@@ -225,5 +225,51 @@ class SignalTest(unittest.TestCase):
         self.assertEqual({pid for pid, _ in calls}, {10, 11, 12, 13})
 
 
+class BuildLimitsTest(unittest.TestCase):
+    def test_small_machine_is_serial(self):
+        self.assertEqual(
+            install_guard.build_limits(4 * install_guard.GiB, 12),
+            (1, 1),
+        )
+
+    def test_16_gib_uses_two_cores(self):
+        self.assertEqual(
+            install_guard.build_limits(16 * install_guard.GiB, 12),
+            (1, 2),
+        )
+
+    def test_32_gib_uses_four_cores(self):
+        self.assertEqual(
+            install_guard.build_limits(32 * install_guard.GiB, 12),
+            (1, 4),
+        )
+
+    def test_large_machine_scales_jobs(self):
+        self.assertEqual(
+            install_guard.build_limits(64 * install_guard.GiB, 16),
+            (2, 4),
+        )
+
+    def test_large_machine_stays_serial_on_small_cpu(self):
+        self.assertEqual(
+            install_guard.build_limits(64 * install_guard.GiB, 6),
+            (1, 4),
+        )
+
+    def test_unknown_memory_is_conservative(self):
+        original = install_guard.memory_total_bytes
+        install_guard.memory_total_bytes = lambda: None
+        try:
+            self.assertEqual(install_guard.build_limits(None, 12), (1, 1))
+        finally:
+            install_guard.memory_total_bytes = original
+
+    def test_single_cpu(self):
+        self.assertEqual(
+            install_guard.build_limits(64 * install_guard.GiB, 1),
+            (1, 1),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

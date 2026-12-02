@@ -19,6 +19,7 @@ import flake_structure
 from install_guard import (
     GuardFailure,
     ResourceGuard,
+    build_limits,
     estimate_install_bytes,
     signal_tree,
 )
@@ -644,6 +645,14 @@ def apply_user_settings(root, settings):
             "shell",
         )
 
+    if not keys and settings.get("hashedPassword") in (None, "!"):
+        text = replace_once(
+            text,
+            r"(?m)^(\s*)users\.users\s*=\s*\{",
+            r"\1users.allowNoPasswordLogin = true;\n\1users.users = {",
+            "no-password login",
+        )
+
     with open(path, "w") as handle:
         handle.write(text)
 
@@ -1187,6 +1196,10 @@ def install():
         append_log("resource preflight failed: {}".format(error))
         raise RuntimeError("cannot start the install: {}".format(error))
     append_log("resource preflight: {}".format(guard.describe()))
+    build_jobs, build_cores = build_limits()
+    append_log(
+        "build limits: max-jobs={} cores={}".format(build_jobs, build_cores)
+    )
 
     scratch = os.path.join(MOUNT, "var/tmp/ojuny-install")
     os.makedirs(scratch, exist_ok=True)
@@ -1214,6 +1227,12 @@ def install():
         "--option",
         "build-dir",
         "/nix/var/nix/builds",
+        "--option",
+        "max-jobs",
+        str(build_jobs),
+        "--option",
+        "cores",
+        str(build_cores),
         "--out-link",
         out_link,
         '{}#nixosConfigurations."{}".config.system.build.toplevel'.format(target, host),
@@ -1246,6 +1265,12 @@ def install():
         "--option",
         "build-dir",
         "/nix/var/nix/builds",
+        "--option",
+        "max-jobs",
+        str(build_jobs),
+        "--option",
+        "cores",
+        str(build_cores),
     ]
     run_logged(install_command, guard=guard)
     phase("nixos-install finished")

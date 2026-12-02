@@ -65,6 +65,43 @@ def memory_available_bytes(path="/proc/meminfo"):
     return None
 
 
+def memory_total_bytes(path="/proc/meminfo"):
+    try:
+        with open(path) as handle:
+            for line in handle:
+                if line.startswith("MemTotal:"):
+                    return int(line.split()[1]) * 1024
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def cpu_count():
+    try:
+        return max(1, len(os.sched_getaffinity(0)))
+    except (AttributeError, OSError):
+        return max(1, os.cpu_count() or 1)
+
+
+def build_limits(memory=None, cpus=None):
+    """Return (max_jobs, cores) so a low-memory machine is not oversubscribed."""
+
+    if memory is None:
+        memory = memory_total_bytes()
+    if cpus is None:
+        cpus = cpu_count()
+    cpus = max(1, cpus)
+    if memory is None:
+        memory = 0
+    if memory < 8 * GiB:
+        return 1, 1
+    if memory < 24 * GiB:
+        return 1, min(2, cpus)
+    if memory < 48 * GiB:
+        return 1, min(4, cpus)
+    return max(1, min(2, cpus // 8)), min(4, cpus)
+
+
 def process_table(path="/proc"):
     table = {}
     try:

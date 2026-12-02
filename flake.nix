@@ -442,6 +442,8 @@
                   grep -q 'refusing to wipe mounted disk' ${./nixos/unattended-install.py}
                   grep -q 'contains a mounted partition' ${./nixos/unattended-install.py}
                   grep -q 'shutil.which("bash")' ${./nixos/unattended-install.py}
+                  grep -q '"max-jobs"' ${./nixos/unattended-install.py}
+                  grep -q '"cores"' ${./nixos/unattended-install.py}
                   if grep -q '"/bin/bash"' ${./nixos/unattended-install.py}; then
                     echo "the unattended installer execs /bin/bash, which does not exist on NixOS"
                     exit 1
