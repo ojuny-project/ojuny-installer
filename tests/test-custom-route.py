@@ -95,6 +95,7 @@ def main():
     require(main, '"cores"', "main.py", errors)
     require(users_conf, 'shell: ""', "users.conf", errors)
     require(main, "rewrite_offline_inputs(", "main.py", errors)
+    require(main, 'routes = [["--eval-store", root]]', "main.py", errors)
     reject(main, 'rewritten["dir"]', "main.py", errors)
     require(
         read(root, "nixos/offline.nix"),

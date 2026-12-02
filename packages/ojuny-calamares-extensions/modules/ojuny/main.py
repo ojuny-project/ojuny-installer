@@ -1855,6 +1855,8 @@ def install():
         ["--eval-store", eval_store],
         [],
     ]
+    if offline_mode:
+        routes = [["--eval-store", root]]
 
     offline_rewrite = None
     if offline_mode:
