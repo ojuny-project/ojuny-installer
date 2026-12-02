@@ -1237,11 +1237,7 @@ def install():
         out_link,
         '{}#nixosConfigurations."{}".config.system.build.toplevel'.format(target, host),
     ]
-    offline_rewrite = rewrite_offline_inputs(target) if OFFLINE else None
-    try:
-        run_logged(build_command, guard=guard)
-    finally:
-        restore_offline_inputs(offline_rewrite)
+    run_logged(build_command, guard=guard)
 
     system_path = os.readlink(out_link)
     if not os.path.isabs(system_path):

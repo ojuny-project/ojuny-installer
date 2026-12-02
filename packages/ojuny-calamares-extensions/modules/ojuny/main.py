@@ -1254,51 +1254,6 @@ def preload_store_paths(root, paths, progress, start, end):
         raise RuntimeError("nix copy failed:\n{}".format("\n".join(output)))
 
 
-def rewrite_offline_inputs(staging):
-    mapping_path = "/etc/ojuny/flake-input-paths"
-    lock_path = os.path.join(staging, "flake.lock")
-    if not os.path.exists(mapping_path) or not os.path.exists(lock_path):
-        return None
-    with open(mapping_path) as handle:
-        mapping = json.load(handle)
-    if not mapping:
-        return None
-    with open(lock_path) as handle:
-        original = handle.read()
-    lock = json.loads(original)
-    for name, path in mapping.items():
-        node = lock.get("nodes", {}).get(name)
-        if node is None or "locked" not in node:
-            continue
-        nar_hash = run_command_output(
-            [
-                cmd("nix"),
-                "--extra-experimental-features",
-                "nix-command",
-                "hash",
-                "path",
-                "--sri",
-                path,
-            ]
-        ).strip()
-        rewritten = {"type": "path", "path": path, "narHash": nar_hash}
-        if node["locked"].get("dir"):
-            rewritten["dir"] = node["locked"]["dir"]
-        node["locked"] = rewritten
-    write_file(lock_path, json.dumps(lock, indent=2) + "\n")
-    libcalamares.utils.debug(
-        "Ojuny: rewrote {} flake inputs for offline evaluation".format(len(mapping))
-    )
-    return lock_path, original
-
-
-def restore_offline_inputs(rewrite):
-    if rewrite is None:
-        return
-    lock_path, original = rewrite
-    write_file(lock_path, original)
-
-
 def reject_reused_windows_esp(root):
     for mount in ("boot", "efi", "boot/efi"):
         marker = os.path.join(root, mount, "EFI/Microsoft/Boot/bootmgfw.efi")
@@ -1836,11 +1791,7 @@ def install():
         [],
     ]
 
-    offline_rewrite = None
-
     try:
-        if offline_mode:
-            offline_rewrite = rewrite_offline_inputs(staging)
         for index, eval_args in enumerate(routes):
             if eval_args and eval_args[1] == eval_store:
                 os.makedirs(eval_store, exist_ok=True)
@@ -1892,7 +1843,6 @@ def install():
             run_command([cmd("pkexec"), cmd("umount"), build_dir])
         except Exception as error:
             append_log("could not unmount {}: {}".format(build_dir, error))
-        restore_offline_inputs(offline_rewrite)
 
     system_path = os.readlink(out_link)
     if not os.path.isabs(system_path):
