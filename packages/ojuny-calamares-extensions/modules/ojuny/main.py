@@ -1289,6 +1289,7 @@ def rewrite_offline_inputs(staging):
             ]
         ).strip()
         node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        node["original"] = {"type": "path", "path": path}
         if flake_text is not None:
             pattern = (
                 r"(?s)(\b"
@@ -1873,6 +1874,7 @@ def install():
                 "build",
                 "--log-format",
                 "internal-json",
+                "--fallback",
                 "--store",
                 root,
             ] + eval_args + [
@@ -1937,6 +1939,9 @@ def install():
         root,
         "--system",
         system_path,
+        "--option",
+        "fallback",
+        "true",
         "--option",
         "substituters",
         installer_substituters(),

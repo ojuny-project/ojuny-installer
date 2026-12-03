@@ -1086,6 +1086,7 @@ def rewrite_offline_inputs(flake):
             ]
         )
         node["locked"] = {"type": "path", "path": path, "narHash": nar_hash}
+        node["original"] = {"type": "path", "path": path}
         if flake_text is not None:
             pattern = (
                 r"(?s)(\b"
@@ -1234,40 +1235,63 @@ def install():
     run(["mount", "--bind", target_build_dir, build_dir])
 
     phase("building the target system")
-    build_command = [
-        "env",
-        "TMPDIR={}".format(scratch),
-        "XDG_CACHE_HOME={}".format(os.path.join(scratch, "cache")),
-        "nix",
-        "--extra-experimental-features",
-        "nix-command flakes",
-        "build",
-        "--store",
-        MOUNT,
-        "--eval-store",
-        MOUNT,
-        "--option",
-        "substituters",
-        installer_substituters(),
-        "--option",
-        "require-sigs",
-        "false",
-        "--option",
-        "build-dir",
-        build_dir,
-        "--option",
-        "max-jobs",
-        str(build_jobs),
-        "--option",
-        "cores",
-        str(build_cores),
-        "--out-link",
-        out_link,
-        '{}#nixosConfigurations."{}".config.system.build.toplevel'.format(target, host),
+    eval_store = os.path.join(scratch, "eval-store")
+    routes = [
+        ["--eval-store", MOUNT],
+        ["--eval-store", eval_store],
+        [],
     ]
+    if OFFLINE:
+        routes = [["--eval-store", MOUNT]]
+
     offline_rewrite = rewrite_offline_inputs(target) if OFFLINE else None
     try:
-        run_logged(build_command, guard=guard)
+        for index, eval_args in enumerate(routes):
+            if eval_args and eval_args[1] == eval_store:
+                os.makedirs(eval_store, exist_ok=True)
+            build_command = [
+                "env",
+                "TMPDIR={}".format(scratch),
+                "XDG_CACHE_HOME={}".format(os.path.join(scratch, "cache")),
+                "nix",
+                "--extra-experimental-features",
+                "nix-command flakes",
+                "build",
+                "--fallback",
+                "--store",
+                MOUNT,
+            ] + eval_args + [
+                "--option",
+                "substituters",
+                installer_substituters(),
+                "--option",
+                "require-sigs",
+                "false",
+                "--option",
+                "build-dir",
+                build_dir,
+                "--option",
+                "max-jobs",
+                str(build_jobs),
+                "--option",
+                "cores",
+                str(build_cores),
+                "--out-link",
+                out_link,
+                '{}#nixosConfigurations."{}".config.system.build.toplevel'.format(
+                    target, host
+                ),
+            ]
+            try:
+                run_logged(build_command, guard=guard)
+                break
+            except subprocess.CalledProcessError as error:
+                if error.returncode >= 0 or index == len(routes) - 1:
+                    raise
+                append_log(
+                    "nix build died with signal {}, retrying with a separate "
+                    "eval store".format(-error.returncode)
+                )
     finally:
         restore_offline_inputs(offline_rewrite)
 
@@ -1284,6 +1308,9 @@ def install():
         MOUNT,
         "--system",
         system_path,
+        "--option",
+        "fallback",
+        "true",
         "--option",
         "substituters",
         installer_substituters(),

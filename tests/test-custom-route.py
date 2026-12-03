@@ -93,6 +93,19 @@ def main():
     require(main, "build_limits(", "main.py", errors)
     require(main, '"max-jobs"', "main.py", errors)
     require(main, '"cores"', "main.py", errors)
+    require(main, '"--fallback"', "main.py", errors)
+    require(
+        main,
+        '"fallback",\n        "true",',
+        "main.py",
+        errors,
+    )
+    require(
+        main,
+        'node["original"] = {"type": "path", "path": path}',
+        "main.py",
+        errors,
+    )
     require(users_conf, 'shell: ""', "users.conf", errors)
     require(main, "rewrite_offline_inputs(", "main.py", errors)
     require(main, 'routes = [["--eval-store", root]]', "main.py", errors)
@@ -124,6 +137,37 @@ def main():
     require(unattended, "build_limits(", "unattended-install.py", errors)
     require(unattended, '"max-jobs"', "unattended-install.py", errors)
     require(unattended, '"cores"', "unattended-install.py", errors)
+    require(
+        unattended,
+        '["--eval-store", eval_store]',
+        "unattended-install.py",
+        errors,
+    )
+    require(
+        unattended,
+        'routes = [["--eval-store", MOUNT]]',
+        "unattended-install.py",
+        errors,
+    )
+    require(
+        unattended,
+        "error.returncode >= 0",
+        "unattended-install.py",
+        errors,
+    )
+    require(unattended, '"--fallback"', "unattended-install.py", errors)
+    require(
+        unattended,
+        '"fallback",\n        "true",',
+        "unattended-install.py",
+        errors,
+    )
+    require(
+        unattended,
+        'node["original"] = {"type": "path", "path": path}',
+        "unattended-install.py",
+        errors,
+    )
     reject(
         full_iso,
         "config.ojuny.preloadPaths",
