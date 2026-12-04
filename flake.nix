@@ -543,7 +543,11 @@
                   path = configuration.config.system.build.toplevel;
                 }) systemOutputs;
             in
-            {
+            packageOutputs
+            // lib.mapAttrs' (
+              name: configuration: lib.nameValuePair "system-${name}" configuration.config.system.build.toplevel
+            ) systemOutputs
+            // {
               full = nixpkgs.legacyPackages.x86_64-linux.linkFarm "ojuny-installer-full" entries;
               checks = self.checks.x86_64-linux;
             };
