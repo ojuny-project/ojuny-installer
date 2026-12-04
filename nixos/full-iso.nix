@@ -192,7 +192,6 @@ in
 
   environment.etc."ojuny/target-toplevels".text = lib.concatMapStrings (path: path + "\n") [
     target.config.system.build.toplevel
-    targetLatest.config.system.build.toplevel
     target.pkgs.stdenv
     target.pkgs.microcode-intel
     target.pkgs.microcode-amd
@@ -201,15 +200,9 @@ in
 
   isoImage.storeContents = lib.mkAfter [
     target.config.system.build.toplevel
-    targetLatest.config.system.build.toplevel
     target.pkgs.stdenv
     target.pkgs.microcode-intel
     target.pkgs.microcode-amd
     target.pkgs.base16-schemes
-    pkgs.grub2
-    pkgs.grub2_efi
-    pkgs.efibootmgr
-    pkgs.fish
-    pkgs.glibcLocales
   ];
 }

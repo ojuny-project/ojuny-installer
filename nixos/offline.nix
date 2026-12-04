@@ -54,5 +54,5 @@ in
   isoImage.storeContents = lib.mkAfter (flakeInputs ++ config.ojuny.preloadPaths);
 
   isoImage.compressImage = false;
-  isoImage.squashfsCompression = "zstd -Xcompression-level 19";
+  isoImage.squashfsCompression = "xz -Xbcj x86 -Xdict-size 100%";
 }

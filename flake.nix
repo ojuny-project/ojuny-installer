@@ -296,6 +296,17 @@
                   touch $out
                 '';
 
+            compiler-builder =
+              pkgs.runCommand "check-compiler-builder"
+                {
+                  nativeBuildInputs = [ pkgs.python3 ];
+                }
+                ''
+                  cd ${./.}
+                  python3 tests/inventory/test_inventory.py -v
+                  touch $out
+                '';
+
             ojuny-progress =
               pkgs.runCommand "check-ojuny-progress"
                 {
@@ -353,6 +364,13 @@
               echo ${self.checks.${system}.debug} >/dev/null
               touch $out
             '';
+
+            hydra-jobs =
+              assert builtins.attrNames self.hydraJobs == [ "x86_64-linux" ];
+              assert self.hydraJobs.x86_64-linux ? full;
+              pkgs.runCommand "check-hydra-jobs" { } ''
+                touch $out
+              '';
 
             format = pkgs.runCommand "check-format" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
               cd ${./.}
@@ -474,32 +492,6 @@
                   touch $out
                 '';
 
-            offline-iso-size =
-              pkgs.runCommand "check-offline-iso-size"
-                {
-                  nativeBuildInputs = [ pkgs.coreutils ];
-                }
-                ''
-                  size=$(stat -c %s ${fullIso.config.system.build.isoImage}/iso/*.iso)
-                  echo "offline attended ISO: $size bytes"
-                  test "$size" -le 8000000000 || { echo "offline attended ISO exceeds 8 GB"; exit 1; }
-                  test "$size" -le 7400000000 || echo "warning: offline attended ISO exceeds 7.4 GB"
-                  touch $out
-                '';
-
-            offline-unattended-iso-size =
-              pkgs.runCommand "check-offline-unattended-iso-size"
-                {
-                  nativeBuildInputs = [ pkgs.coreutils ];
-                }
-                ''
-                  size=$(stat -c %s ${fullUnattended.config.system.build.isoImage}/iso/*.iso)
-                  echo "offline unattended ISO: $size bytes"
-                  test "$size" -le 8000000000 || { echo "offline unattended ISO exceeds 8 GB"; exit 1; }
-                  test "$size" -le 7400000000 || echo "warning: offline unattended ISO exceeds 7.4 GB"
-                  touch $out
-                '';
-
             offline-install-closure =
               pkgs.runCommand "check-offline-install-closure"
                 {
@@ -524,11 +516,22 @@
                   bash ${./scripts/check-offline-install-closure.sh}
                   touch $out
                 '';
+          }
+          // import ./tests/light-nix/checks.nix {
+            inherit pkgs self inputs;
+          }
+          // import ./tests/heavy/checks.nix {
+            inherit pkgs self inputs;
           };
         };
 
       flake = {
-        hydraJobs = self.checks;
+        hydraJobs = {
+          x86_64-linux = {
+            full = fullTarget.config.system.build.toplevel;
+            checks = self.checks.x86_64-linux;
+          };
+        };
       };
 
       flake.nixosConfigurations.ojuny-iso = iso;
