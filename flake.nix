@@ -527,10 +527,26 @@
 
       flake = {
         hydraJobs = {
-          x86_64-linux = {
-            full = fullTarget.config.system.build.toplevel;
-            checks = self.checks.x86_64-linux;
-          };
+          x86_64-linux =
+            let
+              packageOutputs = lib.filterAttrs (_: lib.isDerivation) (self.packages.x86_64-linux or { });
+              systemOutputs = lib.filterAttrs (
+                _: configuration: (configuration.pkgs.stdenv.hostPlatform.system or null) == "x86_64-linux"
+              ) (self.nixosConfigurations or { });
+              entries =
+                lib.mapAttrsToList (name: package: {
+                  name = "package-${name}";
+                  path = package;
+                }) packageOutputs
+                ++ lib.mapAttrsToList (name: configuration: {
+                  name = "system-${name}";
+                  path = configuration.config.system.build.toplevel;
+                }) systemOutputs;
+            in
+            {
+              full = nixpkgs.legacyPackages.x86_64-linux.linkFarm "ojuny-installer-full" entries;
+              checks = self.checks.x86_64-linux;
+            };
         };
       };
 
