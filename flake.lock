@@ -1832,7 +1832,7 @@
     "nix-settings-gui_2": {
       "inputs": {
         "flake-utils": "flake-utils_15",
-        "nixpkgs": "nixpkgs_7",
+        "nixpkgs": "nixpkgs_9",
         "tinted-theming": "tinted-theming_2"
       },
       "locked": {
@@ -2164,6 +2164,34 @@
     },
     "nixpkgs_6": {
       "locked": {
+        "lastModified": 1787736819,
+        "narHash": "sha256-IkjmqLoWzeqBAi1VIkdhDLMGjQDJ4suEDp59Zwxpswg=",
+        "rev": "9fbb54b33e91ee4ca368e35a78e0613c720600b3",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1062397.9fbb54b33e91/nixexprs.tar.xz"
+      },
+      "original": {
+        "id": "nixpkgs",
+        "ref": "nixos-unstable",
+        "type": "indirect"
+      }
+    },
+    "nixpkgs_7": {
+      "locked": {
+        "lastModified": 1796541329,
+        "narHash": "sha256-JrxHJS0a3/yfWFvNxtZHtzHxy4xkAbDoJtRHNwe8sEE=",
+        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1137158.f13cc2263db2/nixexprs.tar.zst"
+      },
+      "original": {
+        "id": "nixpkgs",
+        "ref": "nixos-unstable",
+        "type": "indirect"
+      }
+    },
+    "nixpkgs_8": {
+      "locked": {
         "lastModified": 1795234589,
         "narHash": "sha256-f/VVvxf5RsQgWVhUtefoca5ktVg0DA2bnkMOcmSnozo=",
         "owner": "nixos",
@@ -2178,7 +2206,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_7": {
+    "nixpkgs_9": {
       "locked": {
         "lastModified": 1791734076,
         "narHash": "sha256-i5qk1kLiit98rRbh1AXmWBNT9QXC/y4l5Wk/u5EdpDQ=",
@@ -2198,17 +2226,14 @@
       "inputs": {
         "flake-utils": "flake-utils_11",
         "git-hooks": "git-hooks",
-        "nixpkgs": [
-          "ojuny-template",
-          "nixpkgs"
-        ]
+        "nixpkgs": "nixpkgs_6"
       },
       "locked": {
-        "lastModified": 1796416801,
-        "narHash": "sha256-Y/VTFPDL/6OuSNpZqhbPZJ5MlthLAJs2g64jHw28vOA=",
+        "lastModified": 1796856452,
+        "narHash": "sha256-Zm4jmS/hsLux82lsSBGJwtO4ShSDjWT38aW4KUcskYI=",
         "owner": "ojuny-project",
         "repo": "nom-cache-discovery",
-        "rev": "d7f35116334a7cbf513fd6e7842351ed1dca0818",
+        "rev": "1e564e8064cd2f79353b08cbea49687db7ee6fd1",
         "type": "github"
       },
       "original": {
@@ -2221,11 +2246,7 @@
       "inputs": {
         "flake-utils": "flake-utils_12",
         "git-hooks": "git-hooks_2",
-        "nixpkgs": [
-          "ojuny-template",
-          "ojuny-cli",
-          "nixpkgs"
-        ]
+        "nixpkgs": "nixpkgs_7"
       },
       "locked": {
         "lastModified": 1796390782,
@@ -2278,11 +2299,11 @@
         "nom-cache-discovery": "nom-cache-discovery_2"
       },
       "locked": {
-        "lastModified": 1796416811,
-        "narHash": "sha256-2oIDzI/MuQSPFeM92d4HKjP6Grzxdvx5dBB2tHFi1xE=",
+        "lastModified": 1796856463,
+        "narHash": "sha256-/SNbgwM3gn//nh9WdhSRILqNhrvlVHpxUKyI7L4eK8Q=",
         "owner": "ojuny-project",
         "repo": "ojuny-cli",
-        "rev": "5328d4087eeb1f585592cba8ac936d0a9088970f",
+        "rev": "f603d8c7b26cd4b181e80b2d69edd6fb1ced5ca1",
         "type": "github"
       },
       "original": {
@@ -2309,7 +2330,7 @@
           "home-manager"
         ],
         "mangowm": "mangowm",
-        "nixpkgs": "nixpkgs_6",
+        "nixpkgs": "nixpkgs_8",
         "ojuny-login-splash": "ojuny-login-splash",
         "stylix": [
           "ojuny-template",
@@ -2430,11 +2451,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1796841463,
-        "narHash": "sha256-jHlPm60RI4E4pkXPO4POCSKri8ul6PxRBcpMx9rC2gg=",
+        "lastModified": 1796856552,
+        "narHash": "sha256-Y4AuXAEJOHsMXMQxJHgzsQ9+4SwmQ7JWcHQBHfJgajQ=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "74b3bc67d7c0ceaf9a6fe0948bc65bb5b3416e13",
+        "rev": "444e5f41c88e771ddfa3ab8f622e136a4d341a89",
         "type": "github"
       },
       "original": {
