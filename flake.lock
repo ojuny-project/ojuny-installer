@@ -2164,30 +2164,34 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1787736819,
-        "narHash": "sha256-IkjmqLoWzeqBAi1VIkdhDLMGjQDJ4suEDp59Zwxpswg=",
-        "rev": "9fbb54b33e91ee4ca368e35a78e0613c720600b3",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1062397.9fbb54b33e91/nixexprs.tar.xz"
+        "lastModified": 1796541329,
+        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "type": "github"
       },
       "original": {
-        "id": "nixpkgs",
+        "owner": "nixos",
         "ref": "nixos-unstable",
-        "type": "indirect"
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "nixpkgs_7": {
       "locked": {
-        "lastModified": 1787736819,
-        "narHash": "sha256-IkjmqLoWzeqBAi1VIkdhDLMGjQDJ4suEDp59Zwxpswg=",
-        "rev": "9fbb54b33e91ee4ca368e35a78e0613c720600b3",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1062397.9fbb54b33e91/nixexprs.tar.xz"
+        "lastModified": 1796541329,
+        "narHash": "sha256-MUOpxIfAgUwK21CCfOOVW5fUuVQZp0NF0aIqd5iCPYA=",
+        "owner": "nixos",
+        "repo": "nixpkgs",
+        "rev": "f13cc2263db2091fb4650f8029eb334455cbde33",
+        "type": "github"
       },
       "original": {
-        "id": "nixpkgs",
+        "owner": "nixos",
         "ref": "nixos-unstable",
-        "type": "indirect"
+        "repo": "nixpkgs",
+        "type": "github"
       }
     },
     "nixpkgs_8": {
@@ -2229,11 +2233,11 @@
         "nixpkgs": "nixpkgs_6"
       },
       "locked": {
-        "lastModified": 1796859304,
-        "narHash": "sha256-Z1/xhojCS80yuhX9F3nOJD+om5sNRhdGV/N8/CkGuV0=",
+        "lastModified": 1796862447,
+        "narHash": "sha256-jcrj/M46yugd9AXh5H4gES3STRmD6dbJNclDjfSwBUQ=",
         "owner": "ojuny-project",
         "repo": "nom-cache-discovery",
-        "rev": "ebe98804ad9dace7434dde19007b49daa0b27aca",
+        "rev": "a7bc3857a1b30c97dec641e169d347f7902906ab",
         "type": "github"
       },
       "original": {
@@ -2249,11 +2253,11 @@
         "nixpkgs": "nixpkgs_7"
       },
       "locked": {
-        "lastModified": 1796859304,
-        "narHash": "sha256-Z1/xhojCS80yuhX9F3nOJD+om5sNRhdGV/N8/CkGuV0=",
+        "lastModified": 1796862447,
+        "narHash": "sha256-jcrj/M46yugd9AXh5H4gES3STRmD6dbJNclDjfSwBUQ=",
         "owner": "ojuny-project",
         "repo": "nom-cache-discovery",
-        "rev": "ebe98804ad9dace7434dde19007b49daa0b27aca",
+        "rev": "a7bc3857a1b30c97dec641e169d347f7902906ab",
         "type": "github"
       },
       "original": {
@@ -2299,11 +2303,11 @@
         "nom-cache-discovery": "nom-cache-discovery_2"
       },
       "locked": {
-        "lastModified": 1796859668,
-        "narHash": "sha256-zKiA5LNHAtmctsTiprRT5xhj0RCJ6YzSuZs+LpEBKiY=",
+        "lastModified": 1796862463,
+        "narHash": "sha256-mjChQ2HOP7/KVQCx4ADX8Z96LWvWDHmZbUpURlxqYcE=",
         "owner": "ojuny-project",
         "repo": "ojuny-cli",
-        "rev": "7f776f5dcd22fedd07226563fb991998307c1036",
+        "rev": "45af8f4c151d9c2b9102dc0c86f584487f7728fc",
         "type": "github"
       },
       "original": {
@@ -2451,11 +2455,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1796859756,
-        "narHash": "sha256-PANn5BVRWMwRsPd74J1ATM/H23kV4L2TtsLRObDW4nA=",
+        "lastModified": 1796862551,
+        "narHash": "sha256-SsgGDiFp+L60nK6J+BVMHSqYEHQIlTJuqxWAPcEXzEI=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "80365c0986a110b36425a0530f170b3a96b22822",
+        "rev": "99855bc8667546aa0daa8f10fdefc1b772cd0cb3",
         "type": "github"
       },
       "original": {
