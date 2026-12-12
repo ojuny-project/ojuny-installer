@@ -65,7 +65,7 @@ def run_fixed_path_gate(files):
 row(
     "flake.6.3",
     "nix flake check --no-build succeeds",
-    lambda: source("flake.nix", "flake-parts.lib.mkFlake", "checks = {", "hydraJobs"),
+    lambda: source("flake.nix", "flake-parts.lib.mkFlake", "checks = {"),
 )
 
 # INVENTORY: flake.7.1

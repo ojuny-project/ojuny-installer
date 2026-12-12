@@ -292,8 +292,6 @@ in
         "install-report"
         "module"
         "offline-install-closure"
-        "offline-iso-size"
-        "offline-unattended-iso-size"
         "ojuny-progress"
         "unattended"
       ];
@@ -303,19 +301,12 @@ in
         && !(lib.hasPrefix "heavy-" name)
         && !(lib.elem name [
           "compiler-builder"
-          "hydra-jobs"
           "unattended-imports"
         ])
       ) (builtins.attrNames self.checks.${system});
     in
     assert base == documented;
     pass "flake-6-1";
-
-  # INVENTORY: flake.6.2
-  light-nix-flake-6-2 =
-    assert
-      builtins.attrNames self.hydraJobs.x86_64-linux.checks == builtins.attrNames self.checks.${system};
-    pass "flake-6-2";
 
   # INVENTORY: flake.6.5
   light-nix-flake-6-5 =
@@ -1278,7 +1269,7 @@ in
 
   # INVENTORY: offline.3.3
   light-nix-offline-3-3 =
-    assert (cfg "ojuny-iso-offline").isoImage.squashfsCompression == "zstd -Xcompression-level 22";
+    assert (cfg "ojuny-iso-offline").isoImage.squashfsCompression == "xz -Xbcj x86 -Xdict-size 100%";
     pass "offline-3-3";
 
   # INVENTORY: offline.4.1

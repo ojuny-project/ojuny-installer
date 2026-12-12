@@ -365,13 +365,6 @@
               touch $out
             '';
 
-            hydra-jobs =
-              assert builtins.attrNames self.hydraJobs == [ "x86_64-linux" ];
-              assert self.hydraJobs.x86_64-linux ? full;
-              pkgs.runCommand "check-hydra-jobs" { } ''
-                touch $out
-              '';
-
             format = pkgs.runCommand "check-format" { nativeBuildInputs = [ pkgs.nixfmt ]; } ''
               cd ${./.}
               nixfmt --check flake.nix $(find packages nixos unattended -name '*.nix')
@@ -516,43 +509,8 @@
                   bash ${./scripts/check-offline-install-closure.sh}
                   touch $out
                 '';
-          }
-          // import ./tests/light-nix/checks.nix {
-            inherit pkgs self inputs;
-          }
-          // import ./tests/heavy/checks.nix {
-            inherit pkgs self inputs;
           };
         };
-
-      flake = {
-        hydraJobs = {
-          x86_64-linux =
-            let
-              packageOutputs = lib.filterAttrs (_: lib.isDerivation) (self.packages.x86_64-linux or { });
-              systemOutputs = lib.filterAttrs (
-                _: configuration: (configuration.pkgs.stdenv.hostPlatform.system or null) == "x86_64-linux"
-              ) (self.nixosConfigurations or { });
-              entries =
-                lib.mapAttrsToList (name: package: {
-                  name = "package-${name}";
-                  path = package;
-                }) packageOutputs
-                ++ lib.mapAttrsToList (name: configuration: {
-                  name = "system-${name}";
-                  path = configuration.config.system.build.toplevel;
-                }) systemOutputs;
-            in
-            packageOutputs
-            // lib.mapAttrs' (
-              name: configuration: lib.nameValuePair "system-${name}" configuration.config.system.build.toplevel
-            ) systemOutputs
-            // {
-              full = nixpkgs.legacyPackages.x86_64-linux.linkFarm "ojuny-installer-full" entries;
-              checks = self.checks.x86_64-linux;
-            };
-        };
-      };
 
       flake.nixosConfigurations.ojuny-iso = iso;
       flake.nixosConfigurations.ojuny-iso-discovery = discoveryIso;
