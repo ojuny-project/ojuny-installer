@@ -48,6 +48,14 @@ def main():
         root,
         "packages/ojuny-calamares-extensions/config/modules/users.conf",
     )
+    settings_conf = read(
+        root,
+        "packages/ojuny-calamares-extensions/config/settings.conf",
+    )
+    home_qml = read(
+        root,
+        "packages/ojuny-calamares-extensions/branding/ojuny/home.qml",
+    )
     unattended_common = read(root, "nixos/unattended-common.nix")
     make_unattended = read(root, "scripts/make-unattended-iso.sh")
     attended_doc = read(root, "docs/attended-install.md")
@@ -76,6 +84,14 @@ def main():
     require(main, "ojuny-bootorder", "main.py", errors)
     require(main, "filter_store_paths(", "main.py", errors)
     require(main, "measure_closure(", "main.py", errors)
+    require(main, "home_layout", "main.py", errors)
+    require(main, "prepare_home", "main.py", errors)
+    require(main, "ojuny_home_mode", "main.py", errors)
+    require(main, "normalize_home", "main.py", errors)
+    require(settings_conf, "notesqml@home", "settings.conf", errors)
+    require(home_qml, "ojuny_home_mode", "home.qml", errors)
+    require(home_qml, "ojuny_home_devices", "home.qml", errors)
+    require(home_qml, "ojuny_home_partition", "home.qml", errors)
     require(main, "custom_prepare", "main.py", errors)
     require(main, "custom_hardware", "main.py", errors)
     require(main, "configure_template(", "main.py", errors)
@@ -128,6 +144,9 @@ def main():
     require(progress, "def measure_closure(", "install_progress.py", errors)
 
     require(unattended, "def prepare_custom(", "unattended-install.py", errors)
+    require(unattended, "home_layout", "unattended-install.py", errors)
+    require(unattended, "prepare_home", "unattended-install.py", errors)
+    require(unattended, "home_mount", "unattended-install.py", errors)
     require(unattended, "def run_flake_app(", "unattended-install.py", errors)
     require(unattended, "def preload_store_paths(", "unattended-install.py", errors)
     require(unattended, "/etc/ojuny/target-toplevels", "unattended-install.py", errors)
@@ -192,8 +211,11 @@ def main():
     )
     reject(unattended, "prepared", "unattended-install.py", errors)
     require(unattended_common, '"custom"', "unattended-common.nix", errors)
+    require(unattended_common, '"ojuny/home_layout.py"', "unattended-common.nix", errors)
     reject(unattended_common, '"prepared"', "unattended-common.nix", errors)
     require(make_unattended, "custom", "make-unattended-iso.sh", errors)
+    require(make_unattended, "OJUNY_HOME_MODE", "make-unattended-iso.sh", errors)
+    require(make_unattended, "OJUNY_HOME_PARTITION", "make-unattended-iso.sh", errors)
     reject(make_unattended, "prepared", "make-unattended-iso.sh", errors)
 
     require(attended_doc, "buddy-link flow", "attended-install.md", errors)

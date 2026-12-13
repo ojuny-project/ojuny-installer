@@ -164,6 +164,7 @@
                 ./packages/calamares-compact-locale.patch
                 ./packages/calamares-partition-note.patch
                 ./packages/calamares-ojuny-esp.patch
+                ./packages/calamares-ojuny-home.patch
               ];
           });
 
@@ -359,6 +360,7 @@
               echo ${self.checks.${system}.extensions} >/dev/null
               echo ${self.checks.${system}.module} >/dev/null
               echo ${self.checks.${system}.unattended} >/dev/null
+              echo ${self.checks.${system}.unattended-home} >/dev/null
               echo ${self.checks.${system}.offline-install-closure} >/dev/null
               echo ${self.checks.${system}.install-report} >/dev/null
               echo ${self.checks.${system}.ojuny-progress} >/dev/null
@@ -385,10 +387,17 @@
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/stylesheet.qss
                   grep -q 'notesqml@template' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   grep -q 'notesqml@origin' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
+                  grep -q 'notesqml@home' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/template.qml
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/origin.qml
+                  test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
+                  test -f ${ojuny-calamares-extensions}/etc/calamares/modules/home.conf
+                  grep -q 'ojuny_home_mode' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
+                  grep -q 'ojuny_home_devices' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
                   test -f ${./packages/calamares-partition-note.patch}
                   test -f ${./packages/calamares-ojuny-esp.patch}
+                  test -f ${./packages/calamares-ojuny-home.patch}
+                  grep -q 'ojuny_home_devices' ${./packages/calamares-ojuny-home.patch}
                   grep -q 'rootFirstSector' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'KPM_PARTITION_FLAG_ESP' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'src/modules/partition/core/PartitionActions.cpp' ${./packages/calamares-ojuny-esp.patch}
@@ -432,6 +441,7 @@
             module = pkgs.runCommand "check-ojuny-calamares-module" { nativeBuildInputs = [ pkgs.python3 ]; } ''
               python3 -c 'import ast, sys; [ast.parse(open(path).read()) for path in sys.argv[1:]]' \
                 ${./packages/ojuny-calamares-extensions/modules/ojuny/main.py} \
+                ${./packages/ojuny-calamares-extensions/modules/ojuny/home_layout.py} \
                 ${./packages/ojuny-calamares-extensions/modules/ojuny/install_progress.py}
               touch $out
             '';
@@ -447,6 +457,8 @@
                 ''
                   python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' \
                     ${./nixos/unattended-install.py}
+                  grep -q 'home_layout' ${./nixos/unattended-install.py}
+                  grep -q 'home.mode' ${./nixos/unattended-common.nix}
                   grep -q -- '--yes-wipe-all-disks' ${./nixos/unattended-install.py}
                   grep -q 'refusing to wipe removable media' ${./nixos/unattended-install.py}
                   grep -q 'refusing to wipe read-only disk' ${./nixos/unattended-install.py}
@@ -482,8 +494,22 @@
                   ln -s ${./nixos/unattended-install.py} work/install.py
                   cp ${./nixos/flake_structure.py} work/flake_structure.py
                   cp ${./packages/ojuny-calamares-extensions/modules/ojuny/install_guard.py} work/install_guard.py
+                  cp ${./packages/ojuny-calamares-extensions/modules/ojuny/home_layout.py} work/home_layout.py
                   cd work
                   python3 -c 'import install'
+                  touch $out
+                '';
+
+            unattended-home =
+              pkgs.runCommand "check-ojuny-unattended-home"
+                {
+                  nativeBuildInputs = [
+                    pkgs.nix
+                    pkgs.python3
+                  ];
+                }
+                ''
+                  python3 ${./tests/check-unattended-home.py} --root ${./.}
                   touch $out
                 '';
 

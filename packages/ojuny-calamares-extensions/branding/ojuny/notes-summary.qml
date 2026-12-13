@@ -66,6 +66,16 @@ Rectangle {
         return qsTr("the disk selected on the partition page")
     }
 
+    function homeLine() {
+        var mode = Global.value("ojuny_home_mode") || "none"
+        if (mode === "none")
+            return qsTr("No separate home drive")
+        if (mode === "existing")
+            return qsTr("Existing partition ") + (Global.value("ojuny_home_partition") || qsTr("not set"))
+        var filesystem = Global.value("ojuny_home_filesystem") || "ext4"
+        return qsTr("Reformat ") + (Global.value("ojuny_home_device") || qsTr("not set")) + " (" + filesystem + ")"
+    }
+
     function buildSummary() {
         var account = Global.value("username") || Global.value("fullname") || qsTr("not set")
         return qsTr("Review the choices below before installing. This page is read-only; use Back to change anything.") + "\n\n"
@@ -73,6 +83,7 @@ Rectangle {
             + qsTr("Hostname: ") + hostLine() + "\n"
             + qsTr("Bootloader: ") + bootLine() + "\n"
             + qsTr("Disk: ") + diskLine() + "\n"
+            + qsTr("Home: ") + homeLine() + "\n"
             + qsTr("Template: ") + templateLine() + "\n"
             + qsTr("Repository: ") + repositoryLine()
     }

@@ -16,6 +16,10 @@ timezone="UTC"
 locale="en_US.UTF-8"
 keymap="us"
 swap_size="0"
+home_mode="none"
+home_disk=""
+home_partition=""
+home_filesystem="ext4"
 encryption_enable=0
 encryption_passphrase=""
 confirm_seconds="10"
@@ -56,6 +60,10 @@ Options:
   --locale LOCALE       Locale (default: en_US.UTF-8)
   --keymap KEYMAP       Console keymap (default: us)
   --swap-size SIZE      Swap partition size, 0 to disable (default: 0)
+  --home-mode MODE      none, reformat or existing (default: none)
+  --home-disk DEVICE    Whole disk for home-mode reformat
+  --home-partition DEV  Existing partition for home-mode existing
+  --home-filesystem FS  ext4, btrfs, xfs or f2fs for home-mode reformat (default: ext4)
   --encrypt             Enable LUKS2 root encryption
   --encryption-passphrase PASS
                         LUKS passphrase (prompted when --encrypt is used)
@@ -126,6 +134,22 @@ while [ "$#" -gt 0 ]; do
       ;;
     --swap-size)
       swap_size="${2:-}"
+      shift 2
+      ;;
+    --home-mode)
+      home_mode="${2:-}"
+      shift 2
+      ;;
+    --home-disk)
+      home_disk="${2:-}"
+      shift 2
+      ;;
+    --home-partition)
+      home_partition="${2:-}"
+      shift 2
+      ;;
+    --home-filesystem)
+      home_filesystem="${2:-}"
       shift 2
       ;;
     --encrypt)
@@ -261,6 +285,30 @@ EOF
   read -r -p "Console keymap [us]: " answer
   keymap="${answer:-us}"
 
+  PS3="Home drive: "
+  select choice in "none" "reformat" "existing"; do
+    case "$choice" in
+      none | reformat | existing)
+        home_mode="$choice"
+        break
+        ;;
+    esac
+  done
+  if [ "$home_mode" = "reformat" ]; then
+    read -r -p "Home disk (prefer /dev/disk/by-id/...): " home_disk
+    PS3="Home filesystem: "
+    select choice in "ext4" "btrfs" "xfs" "f2fs"; do
+      case "$choice" in
+        ext4 | btrfs | xfs | f2fs)
+          home_filesystem="$choice"
+          break
+          ;;
+      esac
+    done
+  elif [ "$home_mode" = "existing" ]; then
+    read -r -p "Existing home partition: " home_partition
+  fi
+
   read -r -p "Swap size, 0 to disable [0]: " answer
   swap_size="${answer:-0}"
 
@@ -368,6 +416,52 @@ case "$final_action" in
     ;;
 esac
 
+case "$home_mode" in
+  none | reformat | existing) ;;
+  *)
+    echo "make-unattended-iso: home mode must be none, reformat or existing" >&2
+    exit 2
+    ;;
+esac
+
+case "$home_filesystem" in
+  ext4 | btrfs | xfs | f2fs) ;;
+  *)
+    echo "make-unattended-iso: home filesystem must be ext4, btrfs, xfs or f2fs" >&2
+    exit 2
+    ;;
+esac
+
+if [ "$home_mode" = "reformat" ] && [ -z "$home_disk" ]; then
+  echo "make-unattended-iso: --home-disk is required with --home-mode reformat" >&2
+  exit 2
+fi
+
+if [ "$home_mode" = "existing" ] && [ -z "$home_partition" ]; then
+  echo "make-unattended-iso: --home-partition is required with --home-mode existing" >&2
+  exit 2
+fi
+
+if [ "$home_mode" = "reformat" ]; then
+  case "$home_disk" in
+    /dev/*) ;;
+    *)
+      echo "make-unattended-iso: home disk must start with /dev/" >&2
+      exit 2
+      ;;
+  esac
+fi
+
+if [ "$home_mode" = "existing" ]; then
+  case "$home_partition" in
+    /dev/*) ;;
+    *)
+      echo "make-unattended-iso: home partition must start with /dev/" >&2
+      exit 2
+      ;;
+  esac
+fi
+
 if [ -z "$disk" ]; then
   read -r -p "Target disk (prefer /dev/disk/by-id/...): " disk
 fi
@@ -462,6 +556,10 @@ export OJUNY_TIMEZONE="$timezone"
 export OJUNY_LOCALE="$locale"
 export OJUNY_KEYMAP="$keymap"
 export OJUNY_SWAP_SIZE="$swap_size"
+export OJUNY_HOME_MODE="$home_mode"
+export OJUNY_HOME_DISK="$home_disk"
+export OJUNY_HOME_PARTITION="$home_partition"
+export OJUNY_HOME_FILESYSTEM="$home_filesystem"
 export OJUNY_ENCRYPTION_ENABLE="$encryption_enable"
 export OJUNY_ENCRYPTION_PASSPHRASE="$encryption_passphrase"
 export OJUNY_CONFIRM_SECONDS="$confirm_seconds"
@@ -500,6 +598,12 @@ settings = {
     "locale": optional("OJUNY_LOCALE"),
     "keymap": optional("OJUNY_KEYMAP"),
     "swapSize": os.environ["OJUNY_SWAP_SIZE"],
+    "home": {
+        "mode": os.environ["OJUNY_HOME_MODE"],
+        "disk": optional("OJUNY_HOME_DISK"),
+        "partition": optional("OJUNY_HOME_PARTITION"),
+        "filesystem": os.environ["OJUNY_HOME_FILESYSTEM"],
+    },
     "encryption": {
         "enable": os.environ["OJUNY_ENCRYPTION_ENABLE"] == "1",
         "passphrase": optional("OJUNY_ENCRYPTION_PASSPHRASE"),

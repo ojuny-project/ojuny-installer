@@ -16,6 +16,12 @@
     enable = false;
     passphrase = null;
   };
+  home = {
+    mode = "none";
+    disk = null;
+    partition = null;
+    filesystem = "ext4";
+  };
   cloneRelative = "repos/nix-flake";
   stateVersion = "26.11";
   confirmSeconds = 10;

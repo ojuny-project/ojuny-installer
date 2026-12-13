@@ -29,6 +29,7 @@ let
         ../packages/calamares-compact-locale.patch
         ../packages/calamares-partition-note.patch
         ../packages/calamares-ojuny-esp.patch
+        ../packages/calamares-ojuny-home.patch
         ../packages/calamares-status-message.patch
       ];
   });
@@ -200,10 +201,18 @@ in
     inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.mango
     inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.dux
     inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system}.dms-greeter
+    pkgs.btrfs-progs
     pkgs.cryptsetup
+    pkgs.dosfstools
+    pkgs.e2fsprogs
+    pkgs.f2fs-tools
     pkgs.glibcLocales
+    pkgs.gptfdisk
     pkgs.mkpasswd
     pkgs.nixos-facter
+    pkgs.parted
+    pkgs.util-linux
+    pkgs.xfsprogs
     pkgs.zsh
   ];
 

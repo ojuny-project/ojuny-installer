@@ -13,6 +13,9 @@ template=""
 template_dir="${HOME}/repos/ojuny-future-repos/ojuny-minimal-template"
 branch=""
 token=""
+home_disk=""
+home_mode="none"
+home_filesystem="ext4"
 check_only=0
 git_daemon_pid=""
 
@@ -33,6 +36,9 @@ Options:
                         Default: ~/repos/ojuny-future-repos/ojuny-minimal-template
   --branch NAME         Branch to enter on the template page.
   --token TOKEN         HTTPS token to enter on the template page.
+  --home-disk PATH      Second qcow2 to use as /home.
+  --home-mode MODE      none, reformat or existing. Default: none
+  --home-filesystem FS  ext4, btrfs, xfs or f2fs. Default: ext4
   --check-only          Inspect an existing disk and skip QEMU.
   --help                Show this help.
 EOF
@@ -48,6 +54,9 @@ while [[ $# -gt 0 ]]; do
         --template-dir) template_dir=$2; shift 2 ;;
         --branch) branch=$2; shift 2 ;;
         --token) token=$2; shift 2 ;;
+        --home-disk) home_disk=$2; shift 2 ;;
+        --home-mode) home_mode=$2; shift 2 ;;
+        --home-filesystem) home_filesystem=$2; shift 2 ;;
         --check-only) check_only=1; shift ;;
         --help) usage; exit 0 ;;
         *) fail "unknown option: $1" ;;
@@ -56,6 +65,18 @@ done
 
 if [[ -n "$token" && "$template" != https://* ]]; then
     fail "--token requires an https:// --template URL"
+fi
+
+case "$home_mode" in
+    none | reformat | existing) ;;
+    *) fail "--home-mode must be none, reformat or existing" ;;
+esac
+case "$home_filesystem" in
+    ext4 | btrfs | xfs | f2fs) ;;
+    *) fail "--home-filesystem must be ext4, btrfs, xfs or f2fs" ;;
+esac
+if [[ "$home_mode" != "none" && -z "$home_disk" ]]; then
+    fail "--home-disk is required with --home-mode $home_mode"
 fi
 
 if [[ -z "$template" ]]; then
@@ -80,6 +101,11 @@ trap cleanup EXIT
 if [[ "$check_only" == 0 ]]; then
     iso=$(resolve_iso "$iso_arg")
     create_disk "$disk"
+    if [[ "$home_mode" == "reformat" ]]; then
+        create_home_disk "$home_disk"
+    elif [[ "$home_mode" == "existing" && ! -e "$home_disk" ]]; then
+        fail "--home-disk must already exist with --home-mode existing"
+    fi
 
     if [[ -n "${template_base:-}" ]]; then
         require git
@@ -102,11 +128,18 @@ if [[ "$check_only" == 0 ]]; then
     [[ -n "$token" ]] && echo "  Git token: the token passed on the command line."
     echo "  Users page: create account '$user' with hostname '$host'."
     echo "  Partition page: use the target disk shown in QEMU."
-    echo "  Summary page: confirm the template and repository names."
+    if [[ "$home_mode" == "none" ]]; then
+        echo "  Home page: leave the second home drive disabled."
+    elif [[ "$home_mode" == "reformat" ]]; then
+        echo "  Home page: reformat the second home disk with $home_filesystem."
+    else
+        echo "  Home page: use the existing second home partition."
+    fi
+    echo "  Summary page: confirm the template, repository and home values."
     echo "  When the install finishes, power off the machine."
     echo
 
-    boot_vm "$iso" "$disk"
+    boot_vm "$iso" "$disk" "$home_disk"
 fi
 
 mount_installed_root "$disk" 
@@ -155,6 +188,10 @@ fi
 first_launch_unit="$MOUNT_DIR/etc/systemd/user/ojuny-config.service"
 if [[ -e "$first_launch_unit" ]] && grep -q -- '--seed' "$first_launch_unit"; then
     fail "the first-launch marker service still uses --seed"
+fi
+
+if [[ "$home_mode" != "none" ]]; then
+    assert_home_layout "$home_disk" "$user"
 fi
 
 echo "PASS: custom install from $template"

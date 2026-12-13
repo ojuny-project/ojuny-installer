@@ -142,7 +142,7 @@ row("unattended.10.3", "auto resolves to bios without EFI", lambda: unattended(
 
 # INVENTORY: unattended.10.4
 row("unattended.10.4", "the resolved firmware is logged and used", lambda: unattended(
-    'append_log("firmware={}"', "write_hardware(target, settings)",
+    'append_log("firmware={}"', "write_hardware(target, settings, home_mount)",
 ))
 
 # INVENTORY: unattended.11.1

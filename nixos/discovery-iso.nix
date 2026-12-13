@@ -38,6 +38,7 @@ let
         ../packages/calamares-compact-locale.patch
         ../packages/calamares-partition-note.patch
         ../packages/calamares-ojuny-esp.patch
+        ../packages/calamares-ojuny-home.patch
         ../packages/calamares-status-message.patch
       ];
   });
@@ -263,10 +264,18 @@ in
       categories = [ "System" ];
       terminal = false;
     })
+    pkgs.btrfs-progs
     pkgs.cryptsetup
+    pkgs.dosfstools
+    pkgs.e2fsprogs
+    pkgs.f2fs-tools
+    pkgs.gptfdisk
     pkgs.kdePackages.kpmcore
     pkgs.mkpasswd
     pkgs.nixos-facter
+    pkgs.parted
+    pkgs.util-linux
+    pkgs.xfsprogs
     pkgs.zsh
   ];
 

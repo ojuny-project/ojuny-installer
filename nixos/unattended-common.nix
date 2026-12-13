@@ -86,10 +86,12 @@ let
     disko
     prepareRepo
     regenerateHardware
+    pkgs.btrfs-progs
     pkgs.cryptsetup
     pkgs.curl
     pkgs.dosfstools
     pkgs.e2fsprogs
+    pkgs.f2fs-tools
     pkgs.git
     pkgs.gptfdisk
     pkgs.jq
@@ -99,6 +101,7 @@ let
     pkgs.parted
     pkgs.python3
     pkgs.util-linux
+    pkgs.xfsprogs
   ];
 in
 {
@@ -124,6 +127,8 @@ in
   };
   environment.etc."ojuny/install.py".source = ./unattended-install.py;
   environment.etc."ojuny/flake_structure.py".source = ./flake_structure.py;
+  environment.etc."ojuny/home_layout.py".source =
+    ../packages/ojuny-calamares-extensions/modules/ojuny/home_layout.py;
   environment.etc."ojuny/install_guard.py".source =
     ../packages/ojuny-calamares-extensions/modules/ojuny/install_guard.py;
   environment.etc."ojuny/collect_install_report.py".source = ../scripts/collect_install_report.py;
@@ -179,6 +184,37 @@ in
     {
       assertion = !encryptionEnabled || (settings.encryption.passphrase or null) != null;
       message = "unattended.encryption.passphrase is required when encryption is enabled";
+    }
+    {
+      assertion = builtins.elem (settings.home.mode or "none") [
+        "none"
+        "reformat"
+        "existing"
+      ];
+      message = "unattended.home.mode must be none, reformat or existing";
+    }
+    {
+      assertion =
+        (settings.home.mode or "none") != "reformat"
+        || ((settings.home.disk or null) != null && lib.hasPrefix "/dev/" (settings.home.disk or ""));
+      message = "unattended.home.disk must be a /dev path when home.mode is reformat";
+    }
+    {
+      assertion =
+        (settings.home.mode or "none") != "existing"
+        || (
+          (settings.home.partition or null) != null && lib.hasPrefix "/dev/" (settings.home.partition or "")
+        );
+      message = "unattended.home.partition must be a /dev path when home.mode is existing";
+    }
+    {
+      assertion = builtins.elem (settings.home.filesystem or "ext4") [
+        "ext4"
+        "btrfs"
+        "xfs"
+        "f2fs"
+      ];
+      message = "unattended.home.filesystem must be ext4, btrfs, xfs or f2fs";
     }
   ];
 }

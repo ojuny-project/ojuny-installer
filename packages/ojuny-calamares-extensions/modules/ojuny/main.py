@@ -18,6 +18,7 @@ import libcalamares
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import flake_structure
+import home_layout
 from install_guard import (
     GuardFailure,
     ResourceGuard,
@@ -47,6 +48,7 @@ TEMPLATE_SOURCE = None
 TEMPLATE_REVISION = None
 FLAKE_REVISION = None
 LOG_SAVED = False
+HOME_MOUNT = None
 
 PROGRESS_COPY_START = 0.20
 PROGRESS_COPY_END = 0.45
@@ -428,6 +430,74 @@ def boot_device():
     return loader.get("installPath", "nodev")
 
 
+def root_disk_from_partitions(partitions):
+    for partition in partitions:
+        if partition.get("mountPoint") != "/":
+            continue
+        device = partition.get("device")
+        if not device:
+            continue
+        try:
+            parent = run_command_output(
+                [cmd("lsblk"), "-ndo", "PKNAME", device]
+            ).strip()
+        except Exception:
+            parent = ""
+        if parent:
+            if not parent.startswith("/dev/"):
+                parent = "/dev/" + parent
+            return os.path.realpath(parent)
+        return os.path.realpath(device)
+    device = boot_device()
+    if device and device != "nodev":
+        return os.path.realpath(device)
+    return None
+
+
+def home_selection():
+    storage = libcalamares.globalstorage
+    return {
+        "mode": storage.value("ojuny_home_mode") or home_layout.MODE_NONE,
+        "disk": storage.value("ojuny_home_device") or "",
+        "partition": storage.value("ojuny_home_partition") or "",
+        "filesystem": storage.value("ojuny_home_filesystem") or "ext4",
+    }
+
+
+def home_runner(command, input_text=None):
+    command = list(command)
+    command[0] = cmd(command[0])
+    return run_command([cmd("pkexec")] + command, input=input_text)
+
+
+def prepare_home(root, username, partitions):
+    selection = home_selection()
+    mode = home_layout.normalize_mode(selection["mode"])
+    if mode == home_layout.MODE_NONE:
+        return None
+    if libcalamares.globalstorage.value("reuseHome"):
+        raise RuntimeError(
+            "the partition page is already reusing an existing /home partition"
+        )
+    for partition in partitions:
+        if partition.get("mountPoint") == "/home":
+            raise RuntimeError(
+                "the partition page already mounts a /home filesystem; "
+                "turn off the separate home drive or remove that mount"
+            )
+    root_disk = root_disk_from_partitions(partitions)
+    append_log("home layout: {}".format(home_layout.describe(selection)))
+    mount = home_layout.prepare(
+        selection,
+        root,
+        home_runner,
+        username,
+        root_disk=root_disk,
+    )
+    home_layout.normalize_home(root, username, home_runner)
+    return mount
+
+
 def root_is_btrfs(hardware):
     return re.search(
         r'fileSystems\."/"\s*=\s*\{[^}]*fsType\s*=\s*"btrfs"',
@@ -556,6 +626,17 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
     )
 
 
+def filesystem_device(hardware_config, mount_point):
+    match = re.search(
+        r'fileSystems\."{}"[^}}]*device\s*=\s*"([^"]+)"'.format(
+            re.escape(mount_point)
+        ),
+        hardware_config,
+        re.DOTALL,
+    )
+    return match.group(1) if match else None
+
+
 def fix_btrfs_subvolumes(hardware_config, partitions):
     root_is_btrfs = any(
         part.get("mountPoint") == "/" and part.get("fs") == "btrfs"
@@ -564,8 +645,17 @@ def fix_btrfs_subvolumes(hardware_config, partitions):
     if not root_is_btrfs:
         return hardware_config
 
+    root_device = filesystem_device(hardware_config, "/")
+    home_device = filesystem_device(hardware_config, "/home")
     for mount_point, subvolume in {"/home": "home", "/nix": "nix"}.items():
-        pattern = r'(fileSystems\."{}"[^;]*"subvol=)[^"]*"'.format(
+        if (
+            mount_point == "/home"
+            and root_device
+            and home_device
+            and root_device != home_device
+        ):
+            continue
+        pattern = r'(fileSystems\."{}"[^}}]*"subvol=)[^"]*"'.format(
             re.escape(mount_point)
         )
         hardware_config = re.sub(
@@ -1334,7 +1424,8 @@ def reject_reused_windows_esp(root):
 
 
 def install():
-    global TARGET_ROOT, TARGET_USER, START_TIME, LOG_SAVED, status
+    global TARGET_ROOT, TARGET_USER, START_TIME, LOG_SAVED, status, HOME_MOUNT
+    HOME_MOUNT = None
     global_storage = libcalamares.globalstorage
     job_configuration = libcalamares.job.configuration
 
@@ -1380,6 +1471,18 @@ def install():
         "nix-store",
         "git",
         "env",
+        "blkid",
+        "lsblk",
+        "mount",
+        "umount",
+        "mv",
+        "sgdisk",
+        "partprobe",
+        "udevadm",
+        "mkfs.ext4",
+        "mkfs.btrfs",
+        "mkfs.xfs",
+        "mkfs.f2fs",
     ]
     missing = [name for name in required if shutil.which(name) is None]
     if missing:
@@ -1482,6 +1585,11 @@ def install():
     run_command([cmd("pkexec"), cmd("install"), "-d", "-m", "0755", home])
     if os.path.exists(clone):
         run_command([cmd("pkexec"), cmd("rm"), "-rf", clone])
+
+    phase("preparing the home drive")
+    HOME_MOUNT = prepare_home(root, username, partitions)
+    if HOME_MOUNT:
+        append_log("home mount: {}".format(HOME_MOUNT.get("mountpoint")))
 
     phase("preparing template and hardware")
     set_status("preparing template", 0.02)
@@ -2080,3 +2188,9 @@ def run():
         libcalamares.utils.error(str(error))
         save_install_log()
         return ("Ojuny installation failed", str(error))
+    finally:
+        if HOME_MOUNT and TARGET_ROOT:
+            try:
+                home_layout.unmount(TARGET_ROOT, home_runner)
+            except Exception as error:
+                append_log("could not unmount the home drive: {}".format(error))

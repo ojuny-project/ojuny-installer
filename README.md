@@ -64,7 +64,7 @@ Write the ISO with Etcher or Rufus. For the raw persistent image, [docs/persiste
 
 ## Install paths
 
-- Attended: boot the ISO and complete the Calamares pages. See [docs/attended-install.md](docs/attended-install.md). Choose the bundled template or paste a custom template repository link. A custom install keeps that setup and writes your user, hostname and hardware into the clone.
+- Attended: boot the ISO and complete the Calamares pages. See [docs/attended-install.md](docs/attended-install.md). Choose the bundled template or paste a custom template repository link. A custom install keeps that setup and writes your user, hostname and hardware into the clone. The home page optionally uses a second drive as `/home`, either reformatted or reused without formatting.
 - Unattended: build with `make-unattended-iso`; the service wipes the configured disk. See [docs/unattended-install.md](docs/unattended-install.md).
 - Offline: use an attended or unattended full-system image. See [docs/offline-install.md](docs/offline-install.md).
 - Remote: deploy-rs for an existing NixOS target, nixos-anywhere for a machine without NixOS. See [docs/remote-deployment.md](docs/remote-deployment.md).
@@ -98,6 +98,11 @@ ships one.
   recovery key.
 - Every install mode offers the same swap choice: none, swap without hibernate,
   or swap with hibernate.
+- Every attended and unattended install can use a second drive as `/home`. The
+  reformat mode destroys the selected drive. The existing mode keeps the
+  partition and accepts ext4, btrfs, xfs and f2fs. vfat, NTFS and LUKS home
+  partitions are rejected. The installer renames the single existing user
+  directory to the primary account and sets its ownership to `1000:100`.
 - Windows must be installed first; Windows recreates the ESP and removes a
   Linux bootloader installed before it. The 200 MiB Windows ESP is not resized.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves

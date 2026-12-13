@@ -24,8 +24,9 @@ origin, partition, summary, install, finished.
   bash.
 - The git origin page owns git init, origin URL, token, the credential-helper
   note, the commit author and the no-origin choice.
-- The summary page only recaps the account, hostname, bootloader, disk and the
-  selected template and repository by name. It does not edit them.
+- The summary page only recaps the account, hostname, bootloader, disk, home
+  drive, and the selected template and repository by name. It does not edit
+  them.
 - The installer scans the internal drives during install. It enables the
   optional rEFInd multiboot helper when another internal ESP or operating
   system would not be visible to systemd-boot. The supported Windows layout
@@ -41,6 +42,15 @@ origin, partition, summary, install, finished.
   include `ntfs-3g` or `ntfsresize`, so Calamares cannot offer NTFS resizing.
 - Erase disk, Replace a partition and Install alongside all offer the same swap
   choice: none, swap without hibernate, or swap with hibernate.
+- The home page optionally uses a second drive for `/home`. Reformat destroys
+  the selected whole disk and creates one GPT partition. Existing mounts the
+  selected partition without formatting it. The existing partition must be
+  ext4, btrfs, xfs or f2fs; vfat, NTFS and LUKS are rejected. The installer
+  mounts the home drive before hardware generation, so the generated
+  `system-hardware` module records its UUID. It renames a single existing user
+  directory to the primary account and recursively sets ownership to
+  `1000:100`. The page is disabled when the partition page already reuses a
+  `/home` partition.
 - Install Windows first. Windows recreates the ESP when it installs and removes
   a Linux bootloader installed before it. Do not resize the 200 MiB Windows ESP.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves

@@ -62,6 +62,12 @@ EOF
   "locale": "en_US.UTF-8",
   "keymap": "us",
   "swapSize": "0",
+  "home": {
+    "mode": "none",
+    "disk": null,
+    "partition": null,
+    "filesystem": "ext4"
+  },
   "encryption": {
     "enable": false,
     "passphrase": null

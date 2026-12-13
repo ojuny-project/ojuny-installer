@@ -1,0 +1,115 @@
+--- a/src/modules/partition/PartitionViewStep.cpp
++++ b/src/modules/partition/PartitionViewStep.cpp
+@@ -38,6 +38,11 @@
+ #include <kpmcore/core/device.h>
+ #include <kpmcore/core/partition.h>
+ 
++#include <QFile>
++#include <QFileInfo>
++#include <QVariantList>
++#include <QVariantMap>
++
+ #include <QFormLayout>
+ #include <QMessageBox>
+ #include <QStackedWidget>
+@@ -1177,10 +1182,101 @@
+     return result;
+ }
+ 
++static QString
++ojunyHomeSysfs( const QString& deviceNode, const QString& name )
++{
++    const QString block = QFileInfo( deviceNode ).fileName();
++    QFile file( QStringLiteral( "/sys/block/%1/%2" ).arg( block, name ) );
++    if ( !file.open( QIODevice::ReadOnly | QIODevice::Text ) )
++    {
++        return QString();
++    }
++    return QString::fromUtf8( file.readAll() ).trimmed();
++}
++
++static void
++appendHomePartitions( PartitionModel* model, const QModelIndex& parent, const QString& deviceNode, QVariantList& partitions )
++{
++    for ( int row = 0; row < model->rowCount( parent ); ++row )
++    {
++        const QModelIndex nameIndex = model->index( row, PartitionModel::NameColumn, parent );
++        const QString path = model->data( nameIndex, PartitionModel::PartitionPathRole ).toString();
++        if ( !path.isEmpty() )
++        {
++            QVariantMap entry;
++            entry.insert( "path", path );
++            entry.insert( "device", deviceNode );
++            entry.insert( "size",
++                          model->data( model->index( row, PartitionModel::SizeColumn, parent ),
++                                       PartitionModel::SizeRole ) );
++            entry.insert( "fs",
++                          model->data( model->index( row, PartitionModel::FileSystemColumn, parent ) ).toString() );
++            entry.insert( "label",
++                          model->data( model->index( row, PartitionModel::FileSystemLabelColumn, parent ) ).toString() );
++            entry.insert( "mountPoint",
++                          model->data( model->index( row, PartitionModel::MountPointColumn, parent ) ).toString() );
++            partitions.append( entry );
++        }
++        appendHomePartitions( model, nameIndex, deviceNode, partitions );
++    }
++}
++
++static void
++insertHomeDevices( PartitionCoreModule* core )
++{
++    if ( !core )
++    {
++        return;
++    }
++    Calamares::GlobalStorage* gs = Calamares::JobQueue::instance()->globalStorage();
++    if ( !gs )
++    {
++        return;
++    }
++
++    Partition* rootPartition = core->findPartitionByMountPoint( QStringLiteral( "/" ) );
++    const QString rootDevice = rootPartition ? rootPartition->devicePath() : QString();
++    DeviceModel* deviceModel = core->deviceModel();
++    QVariantList devices;
++    for ( int row = 0; row < deviceModel->rowCount(); ++row )
++    {
++        Device* device = deviceModel->deviceForIndex( deviceModel->index( row ) );
++        if ( !device )
++        {
++            continue;
++        }
++        const QString deviceNode = device->deviceNode();
++        const QString block = QFileInfo( deviceNode ).fileName();
++        const QString transport = QFileInfo( QStringLiteral( "/sys/block/%1/device" ).arg( block ) ).canonicalFilePath();
++
++        QVariantMap entry;
++        entry.insert( "path", deviceNode );
++        entry.insert( "name", device->name() );
++        entry.insert( "size", QVariant::fromValue( device->capacity() ) );
++        entry.insert( "model", device->name() );
++        entry.insert( "isRoot", deviceNode == rootDevice );
++        entry.insert( "transport",
++                      transport.contains( QStringLiteral( "/usb" ) ) ? QStringLiteral( "usb" ) : QString() );
++        entry.insert( "removable",
++                      ojunyHomeSysfs( deviceNode, QStringLiteral( "removable" ) ) == QStringLiteral( "1" ) );
++        entry.insert( "readOnly", ojunyHomeSysfs( deviceNode, QStringLiteral( "ro" ) ) == QStringLiteral( "1" ) );
++
++        QVariantList partitions;
++        if ( PartitionModel* partitionModel = core->partitionModelForDevice( device ) )
++        {
++            appendHomePartitions( partitionModel, QModelIndex(), deviceNode, partitions );
++        }
++        entry.insert( "partitions", partitions );
++        devices.append( entry );
++    }
++    gs->insert( "ojuny_home_devices", devices );
++}
++
+ void
+ PartitionViewStep::onLeave()
+ {
++    insertHomeDevices( m_core );
+     if ( m_widget->currentWidget() == m_choicePage )
+     {
+         m_choicePage->onLeave();

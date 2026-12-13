@@ -2,8 +2,11 @@
 set -euo pipefail
 
 NBD_DEVICE="${NBD_DEVICE:-/dev/nbd0}"
+HOME_NBD_DEVICE="${HOME_NBD_DEVICE:-/dev/nbd1}"
 MOUNT_DIR=""
+HOME_MOUNT_DIR=""
 ATTACHED=0
+HOME_ATTACHED=0
 
 fail() {
     echo "FAIL: $*" >&2
@@ -45,7 +48,24 @@ create_disk() {
     fi
 }
 
+create_home_disk() {
+    local disk=$1
+    require qemu-img
+    if [[ ! -e "$disk" ]]; then
+        qemu-img create -f qcow2 "$disk" 40G >/dev/null
+    fi
+}
+
 cleanup_disk() {
+    if [[ -n "$HOME_MOUNT_DIR" ]]; then
+        sudo umount "$HOME_MOUNT_DIR"  || true
+        rmdir "$HOME_MOUNT_DIR"  || true
+        HOME_MOUNT_DIR=""
+    fi
+    if [[ "$HOME_ATTACHED" == 1 ]]; then
+        sudo qemu-nbd --disconnect "$HOME_NBD_DEVICE"  || true
+        HOME_ATTACHED=0
+    fi
     if [[ -n "$MOUNT_DIR" ]]; then
         sudo umount "$MOUNT_DIR"  || true
         rmdir "$MOUNT_DIR"  || true
@@ -62,9 +82,14 @@ trap cleanup_disk EXIT
 boot_vm() {
     local iso=$1
     local disk=$2
+    local home_disk=${3:-}
     local firmware
+    local -a extra_drives=()
     require qemu-system-x86_64
     firmware=$(firmware_path)
+    if [[ -n "$home_disk" ]]; then
+        extra_drives=(-drive "file=$home_disk,if=virtio")
+    fi
     qemu-system-x86_64 \
         -enable-kvm -m 4096 -smp 4 -cpu host \
         -bios "$firmware" \
@@ -72,6 +97,7 @@ boot_vm() {
         -device virtio-keyboard-pci -device virtio-tablet-pci \
         -drive file="$iso",media=cdrom,readonly=on \
         -drive file="$disk",if=virtio \
+        "${extra_drives[@]}" \
         -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
         -display "${QEMU_DISPLAY:-gtk,gl=on}"
 }
@@ -88,8 +114,7 @@ mount_installed_root() {
     sudo partprobe "$NBD_DEVICE"  || true
 
     local root_part=""
-    local attempt
-    for attempt in $(seq 1 20); do
+    for _ in $(seq 1 20); do
         root_part=$(lsblk -ln -o NAME,FSTYPE "$NBD_DEVICE" |
             awk '$2 == "ext4" { print "/dev/" $1; exit }')
         [[ -n "$root_part" ]] && break
@@ -100,6 +125,51 @@ mount_installed_root() {
     MOUNT_DIR=$(mktemp -d)
     sudo mount -o ro,noload "$root_part" "$MOUNT_DIR"
     printf '%s\n' "$MOUNT_DIR"
+}
+
+mount_home_disk() {
+    local disk=$1
+    require sudo
+    require qemu-nbd
+    require lsblk
+    sudo modprobe nbd max_part=16
+    sudo qemu-nbd --disconnect "$HOME_NBD_DEVICE"  || true
+    sudo qemu-nbd --connect="$HOME_NBD_DEVICE" --read-only "$disk"
+    HOME_ATTACHED=1
+    sudo partprobe "$HOME_NBD_DEVICE"  || true
+
+    local home_part=""
+    for _ in $(seq 1 20); do
+        home_part=$(lsblk -ln -o NAME,FSTYPE "$HOME_NBD_DEVICE" |
+            awk '$2 == "ext4" || $2 == "btrfs" || $2 == "xfs" || $2 == "f2fs" {
+                print "/dev/" $1; exit
+            }')
+        [[ -n "$home_part" ]] && break
+        sleep 0.5
+    done
+    [[ -n "$home_part" ]] || fail "no home filesystem on $HOME_NBD_DEVICE"
+
+    HOME_MOUNT_DIR=$(mktemp -d)
+    sudo mount -o ro "$home_part" "$HOME_MOUNT_DIR"
+    printf '%s\n' "$HOME_MOUNT_DIR"
+}
+
+assert_home_layout() {
+    local disk=$1
+    local user=$2
+    mount_home_disk "$disk" >/dev/null
+    local home="$HOME_MOUNT_DIR/$user"
+    assert_file "$home"
+    assert_file "$home/repos/nix-flake"
+    local owner
+    owner=$(stat -c '%u:%g' "$home")
+    [[ "$owner" == "1000:100" ]] ||
+        fail "home owner is $owner, expected 1000:100"
+    sudo umount "$HOME_MOUNT_DIR"  || true
+    rmdir "$HOME_MOUNT_DIR"  || true
+    HOME_MOUNT_DIR=""
+    sudo qemu-nbd --disconnect "$HOME_NBD_DEVICE"  || true
+    HOME_ATTACHED=0
 }
 
 assert_file() {

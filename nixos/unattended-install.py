@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import flake_structure
+import home_layout
 from install_guard import (
     GuardFailure,
     ResourceGuard,
@@ -140,6 +141,26 @@ def run(command):
 
 def output(command):
     return subprocess.check_output(command, text=True).strip()
+
+
+def run_output(command):
+    log("+ " + " ".join(str(part) for part in command))
+    result = subprocess.run(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            "command failed ({}): {}\n{}{}".format(
+                result.returncode,
+                " ".join(str(part) for part in command),
+                result.stdout,
+                result.stderr,
+            )
+        )
+    return result.stdout
 
 
 def terminate(process):
@@ -376,6 +397,24 @@ def resolve_firmware(settings):
     if requested and requested != "auto":
         return requested
     return "efi" if os.path.isdir("/sys/firmware/efi") else "bios"
+
+
+def prepare_home(settings, disk, username):
+    selection = settings.get("home") or {}
+    mode = home_layout.normalize_mode(selection.get("mode"))
+    if mode == home_layout.MODE_NONE:
+        return None
+    append_log("home layout: {}".format(home_layout.describe(selection)))
+    mount = home_layout.prepare(
+        selection,
+        MOUNT,
+        run_output,
+        username,
+        root_disk=os.path.realpath(disk),
+        live_disks=live_medium_disks(),
+    )
+    home_layout.normalize_home(MOUNT, username, run_output)
+    return mount
 
 
 def write_runtime_disk_config(disk):
@@ -836,7 +875,7 @@ def regenerate_hardware(root, firmware, disk, custom=False):
             os.unlink(path)
 
 
-def write_hardware(root, settings):
+def write_hardware(root, settings, home=None):
     encryption = settings.get("encryption") or {}
     root_content = (
         """{
@@ -868,6 +907,43 @@ def write_hardware(root, settings):
               type = "swap";
             };
           };""" % nix_string(settings["swapSize"])
+
+    home_disk = ""
+    if home and home.get("mode") == home_layout.MODE_REFORMAT:
+        home_disk = """
+      disko.devices.disk.home = {
+        device = %s;
+        type = "disk";
+        content = {
+          type = "gpt";
+          partitions.home = {
+            size = "100%%";
+            content = {
+              type = "filesystem";
+              format = %s;
+              mountpoint = "/home";
+            };
+          };
+        };
+      };""" % (
+            nix_string(home.get("device")),
+            nix_string(home.get("filesystem")),
+        )
+    elif home and home.get("mode") == home_layout.MODE_EXISTING:
+        home_disk = """
+      disko.devices.disk.home = {
+        device = %s;
+        type = "disk";
+        destroy = false;
+        content = {
+          type = "filesystem";
+          format = %s;
+          mountpoint = "/home";
+        };
+      };""" % (
+            nix_string(home.get("device")),
+            nix_string(home.get("filesystem")),
+        )
 
     disk = settings["disk"]
     firmware = settings["firmware"]
@@ -929,6 +1005,7 @@ def write_hardware(root, settings):
           }};
         }};
       }};
+{home_disk}
 
       boot.loader.systemd-boot.enable = lib.mkForce {efi};
       boot.loader.efi.canTouchEfiVariables = lib.mkForce {efi};
@@ -954,6 +1031,7 @@ def write_hardware(root, settings):
                 disk=nix_string(disk),
                 root_content=root_content,
                 swap=swap,
+                home_disk=home_disk,
                 efi="true" if firmware == "efi" else "false",
                 bios="true" if firmware == "bios" else "false",
                 remote="true",
@@ -1173,6 +1251,11 @@ def install():
     append_log("username={}".format(username))
     append_log("hostname={}".format(host))
 
+    phase("preparing the home drive")
+    home_mount = prepare_home(settings, disk, username)
+    if home_mount:
+        append_log("home mount: {}".format(home_mount.get("mountpoint")))
+
     phase("preparing target flake")
 
     if mode == "bundled":
@@ -1205,7 +1288,7 @@ def install():
     phase("applying settings and hardware")
     apply_settings(target, settings, username, host, runtime_flake)
     regenerate_hardware(target, firmware, disk, custom=(mode == "custom"))
-    write_hardware(target, settings)
+    write_hardware(target, settings, home_mount)
     git_init(target)
 
     if OFFLINE:

@@ -39,6 +39,7 @@ row("calamares.1.3", "repository configs replace the packaged ones", lambda: sou
     "config/modules/ojuny.conf",
     "config/modules/template.conf",
     "config/modules/origin.conf",
+    "config/modules/home.conf",
     "config/modules/users.conf",
     "config/modules/welcome.conf",
     "config/modules/partition.conf",
@@ -69,7 +70,8 @@ row("calamares.1.7", "the module files are installed under the ojuny module path
     "packages/ojuny-calamares-extensions/default.nix",
     "mkdir -p $out/lib/calamares/modules/ojuny",
     "collect_install_report.py",
-    "modules/ojuny/*",
+    "modules/ojuny/*.py",
+    "modules/ojuny/module.desc",
 ))
 
 # INVENTORY: calamares.1.8
@@ -854,3 +856,54 @@ row("calamares.33.5", "the report records the sanitized source and revision", la
 def _plain_efi():
     lines = main_module().boot_mount_lines([{"mountPoint": "/boot", "device": "/dev/sda1"}])
     assert lines == []
+
+
+# INVENTORY: calamares.34.1
+row("calamares.34.1", "the home page is a notesqml instance", lambda: source(
+    "packages/ojuny-calamares-extensions/config/settings.conf",
+    "- id: home",
+    'config: home.conf',
+    "notesqml@home",
+))
+
+# INVENTORY: calamares.34.2
+row("calamares.34.2", "the home page writes the global storage keys", lambda: source(
+    "packages/ojuny-calamares-extensions/branding/ojuny/home.qml",
+    'Global.insert("ojuny_home_mode"',
+    'Global.insert("ojuny_home_device"',
+    'Global.insert("ojuny_home_partition"',
+    'Global.insert("ojuny_home_filesystem"',
+))
+
+# INVENTORY: calamares.34.3
+row("calamares.34.3", "the partition patch publishes the device tree", lambda: source(
+    "packages/calamares-ojuny-home.patch",
+    "ojuny_home_devices",
+    "PartitionViewStep.cpp",
+    "appendHomePartitions",
+))
+
+# INVENTORY: calamares.34.4
+row("calamares.34.4", "the shared helper validates and normalizes", lambda: source(
+    "packages/ojuny-calamares-extensions/modules/ojuny/home_layout.py",
+    "def prepare(",
+    "def normalize_home(",
+    "def unmount(",
+    "refusing to use the root disk as /home",
+))
+
+# INVENTORY: calamares.34.5
+row("calamares.34.5", "the Calamares job prepares and unmounts the home drive", lambda: main_source(
+    "prepare_home",
+    "home_layout.unmount",
+    "reuseHome",
+))
+
+# INVENTORY: calamares.34.6
+row("calamares.34.6", "the unattended route prepares and records the home drive", lambda: source(
+    "nixos/unattended-install.py",
+    "home_layout",
+    "prepare_home",
+    "disko.devices.disk.home",
+    "destroy = false",
+))

@@ -49,22 +49,28 @@ The ISO is copied to `./result-unattended/`.
    optionally counts down before wiping it.
 3. `disko` creates a GPT layout with a BIOS boot partition, an ESP, an ext4
    root or a LUKS2-encrypted ext4 root, and an optional swap partition.
-4. The flake snapshot is copied to `/mnt/home/<user>/repos/nix-flake`.
+4. When the home mode is `reformat` or `existing`, the selected home disk or
+   partition is prepared and mounted at `/mnt/home`. Reformat destroys the
+   selected whole disk and creates one GPT partition. Existing keeps the
+   partition and accepts ext4, btrfs, xfs and f2fs. The primary user directory
+   is normalized to `1000:100` before the flake is copied.
+5. The flake snapshot is copied to `/mnt/home/<user>/repos/nix-flake`.
    `/etc/ojuny/flake` is the ISO's bundled template source, not the installed
    flake location. The installed location is `ojuny.repoPath`, projected to
    `/etc/ojuny/flake-path`.
-5. `regenerate-hardware` writes the facter report and hardware data for the
+6. `regenerate-hardware` writes the facter report and hardware data for the
    target.
-6. The installer replaces the discovered `system-hardware` module, or `modules/00-hardware.nix`, with a generic
+7. The installer replaces the discovered `system-hardware` module, or `modules/00-hardware.nix`, with a generic
    hardware module that contains the disko layout and bootloader. The installed
    system keeps the layout for future redeployments. The user module is the only
-   other generated file.
-7. The copy is initialized as a git repository and committed.
-8. `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` installs the
+   other generated file. The home disk is added to the generated disko layout
+   when a home drive is selected.
+8. The copy is initialized as a git repository and committed.
+9. `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` installs the
    system.
-9. `~/.config/nix-settings-gui/config.json` is written and the flake is chowned
-   to the target user.
-10. The machine reboots or powers off.
+10. `~/.config/nix-settings-gui/config.json` is written and the flake is chowned
+    to the target user.
+11. The machine reboots or powers off.
 
 Build parallelism is capped from `MemTotal` the same way as the attended
 installer: 1 job and 1 core below 8 GiB, 1 job and up to 2 cores below 24 GiB,
@@ -101,6 +107,10 @@ instead of refusing the build.
   leaves it out so NixOS uses bash.
 - `timezone`, `locale`, `keymap`.
 - `swapSize`: `0` disables the swap partition.
+- `home.mode`: `none`, `reformat` or `existing`.
+- `home.disk`: whole disk for `reformat`.
+- `home.partition`: existing partition for `existing`.
+- `home.filesystem`: `ext4`, `btrfs`, `xfs` or `f2fs` for `reformat`.
 - `confirmSeconds`: countdown before wiping the disk.
 - `finalAction`: `reboot` or `poweroff`.
 - `cloneRelative`: path below the home directory, default `repos/nix-flake`.
@@ -166,5 +176,9 @@ No QEMU run is part of this repository. Test each image on real hardware:
   at ISO build time.
 - LUKS2 root encryption is optional through `--encrypt`; the passphrase is
   stored on the live ISO with mode `0600`.
+- The optional home drive is selected at build time. Reformat destroys the
+  selected whole disk and creates one GPT partition. Existing keeps the
+  partition and accepts ext4, btrfs, xfs and f2fs. vfat, NTFS and LUKS home
+  partitions are rejected.
 - The ISO installs the flake snapshot it was built from.
 - Wi-Fi is not configured by the unattended service. Use a wired connection.

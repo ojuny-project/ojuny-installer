@@ -30,6 +30,7 @@ stdenvNoCC.mkDerivation {
     cp config/modules/ojuny.conf $out/etc/calamares/modules/ojuny.conf
     cp config/modules/template.conf $out/etc/calamares/modules/template.conf
     cp config/modules/origin.conf $out/etc/calamares/modules/origin.conf
+    cp config/modules/home.conf $out/etc/calamares/modules/home.conf
     cp config/modules/users.conf $out/etc/calamares/modules/users.conf
     cp config/modules/welcome.conf $out/etc/calamares/modules/welcome.conf
     ${lib.optionalString offline ''
@@ -38,7 +39,7 @@ stdenvNoCC.mkDerivation {
     cp config/modules/partition.conf $out/etc/calamares/modules/partition.conf
     cp -r branding/ojuny $out/share/calamares/branding/ojuny
     mkdir -p $out/lib/calamares/modules/ojuny
-    cp modules/ojuny/* $out/lib/calamares/modules/ojuny/
+    cp modules/ojuny/*.py modules/ojuny/module.desc $out/lib/calamares/modules/ojuny/
     cp ${../../scripts/collect_install_report.py} $out/lib/calamares/modules/ojuny/collect_install_report.py
 
     substituteInPlace $out/etc/calamares/settings.conf \

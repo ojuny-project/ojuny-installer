@@ -1,0 +1,178 @@
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "modules" / "ojuny"))
+
+import home_layout
+
+
+class FakeRun:
+    def __init__(self, kind="disk", filesystem="ext4", parttype="", parent="sda"):
+        self.kind = kind
+        self.filesystem = filesystem
+        self.parttype = parttype
+        self.parent = parent
+        self.commands = []
+
+    def __call__(self, command, input_text=None):
+        self.commands.append(command)
+        if command[0] == "lsblk":
+            if command[1] == "-nd":
+                return self.kind + "\n"
+            if command[1] == "-ndo" and "PKNAME" in command:
+                return self.parent + "\n"
+            if command[1] == "-ndo" and "PARTTYPE" in command:
+                return self.parttype + "\n"
+            if command[1] == "-ln":
+                return ""
+        if command[0] == "blkid":
+            if "TYPE" in command:
+                return self.filesystem + "\n"
+            if "UUID" in command:
+                return "home-uuid\n"
+        if command[0] == "install" and "-d" in command:
+            os.makedirs(command[-1], exist_ok=True)
+        if command[0] == "mv":
+            os.rename(command[1], command[2])
+        return ""
+
+
+class HomeLayoutTest(unittest.TestCase):
+    def test_partition_device(self):
+        self.assertEqual(home_layout.partition_device("/dev/sda", 1), "/dev/sda1")
+        self.assertEqual(
+            home_layout.partition_device("/dev/nvme0n1", 1), "/dev/nvme0n1p1"
+        )
+
+    def test_mode_and_filesystem_validation(self):
+        self.assertEqual(home_layout.normalize_mode("none"), "none")
+        self.assertEqual(home_layout.normalize_mode("REFORMAT"), "reformat")
+        self.assertEqual(home_layout.normalize_filesystem("BTRFS"), "btrfs")
+        with self.assertRaises(home_layout.HomeLayoutError):
+            home_layout.normalize_mode("replace")
+        with self.assertRaises(home_layout.HomeLayoutError):
+            home_layout.normalize_filesystem("vfat")
+
+    def test_format_command(self):
+        self.assertEqual(
+            home_layout.format_command("ext4", "/dev/sda1"),
+            ["mkfs.ext4", "-F", "-L", "home", "/dev/sda1"],
+        )
+        self.assertEqual(
+            home_layout.format_command("f2fs", "/dev/sda1"),
+            ["mkfs.f2fs", "-f", "-l", "home", "/dev/sda1"],
+        )
+
+    def test_reformat_rejects_root_disk_and_mounted_device(self):
+        run = FakeRun()
+        with self.assertRaises(home_layout.HomeLayoutError):
+            home_layout.validate(
+                {"mode": "reformat", "disk": "/dev/null", "filesystem": "ext4"},
+                run,
+                root_disk="/dev/null",
+            )
+        with mock.patch.object(home_layout, "mounted_sources", return_value={"/dev/null"}):
+            with self.assertRaises(home_layout.HomeLayoutError):
+                home_layout.validate(
+                    {"mode": "reformat", "disk": "/dev/null", "filesystem": "ext4"},
+                    run,
+                )
+
+    def test_existing_rejects_esp_and_unsupported_filesystem(self):
+        esp = FakeRun(kind="part", filesystem="vfat", parttype=home_layout.ESP_PARTTYPE)
+        with self.assertRaises(home_layout.HomeLayoutError):
+            home_layout.validate(
+                {"mode": "existing", "partition": "/dev/null"}, esp
+            )
+        unsupported = FakeRun(kind="part", filesystem="vfat")
+        with self.assertRaises(home_layout.HomeLayoutError):
+            home_layout.validate(
+                {"mode": "existing", "partition": "/dev/null"}, unsupported
+            )
+
+    @mock.patch.object(home_layout, "wait_for_device")
+    def test_prepare_reformat_runs_partition_format_and_mount(self, _wait):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            result = home_layout.prepare(
+                {"mode": "reformat", "disk": "/dev/null", "filesystem": "ext4"},
+                root,
+                run,
+                "user",
+            )
+        commands = [" ".join(command) for command in run.commands]
+        self.assertTrue(any("sgdisk --zap-all /dev/null" in item for item in commands))
+        self.assertTrue(any("mkfs.ext4" in item for item in commands))
+        self.assertTrue(any("mount -t ext4" in item for item in commands))
+        self.assertEqual(result["filesystem"], "ext4")
+        self.assertEqual(result["uuid"], "home-uuid")
+
+    def test_prepare_existing_does_not_format(self):
+        run = FakeRun(kind="part", filesystem="btrfs")
+        with tempfile.TemporaryDirectory() as root:
+            home_layout.prepare(
+                {"mode": "existing", "partition": "/dev/null"}, root, run, "user"
+            )
+        commands = [" ".join(command) for command in run.commands]
+        self.assertFalse(any(item.startswith("mkfs.") for item in commands))
+        self.assertTrue(any("mount -t btrfs" in item for item in commands))
+
+    def test_normalize_renames_single_directory(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home", "olduser"))
+            target = home_layout.normalize_home(root, "newuser", run)
+            self.assertTrue(target.endswith("/home/newuser"))
+            self.assertTrue(os.path.isdir(target))
+            self.assertFalse(os.path.exists(os.path.join(root, "home", "olduser")))
+
+    def test_normalize_keeps_matching_directory(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home", "user"))
+            target = home_layout.normalize_home(root, "user", run)
+            self.assertTrue(os.path.isdir(target))
+
+    def test_normalize_creates_empty_home(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home"))
+            target = home_layout.normalize_home(root, "user", run)
+            self.assertTrue(os.path.isdir(target))
+
+    def test_normalize_rejects_multiple_directories(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home", "one"))
+            os.makedirs(os.path.join(root, "home", "two"))
+            with self.assertRaises(home_layout.HomeLayoutError):
+                home_layout.normalize_home(root, "user", run)
+
+    def test_normalize_ignores_lost_and_hidden_directories(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home", "lost+found"))
+            os.makedirs(os.path.join(root, "home", ".cache"))
+            os.makedirs(os.path.join(root, "home", "olduser"))
+            target = home_layout.normalize_home(root, "user", run)
+            self.assertTrue(target.endswith("/home/user"))
+
+    def test_unmount_uses_the_home_mountpoint(self):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "home"))
+            with mock.patch.object(
+                home_layout,
+                "is_mounted",
+                return_value=True,
+            ):
+                home_layout.unmount(root, run)
+        self.assertEqual(run.commands[-1], ["umount", os.path.join(root, "home")])
+
+
+if __name__ == "__main__":
+    unittest.main()
