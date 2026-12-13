@@ -93,7 +93,9 @@
       fullTarget = lib.nixosSystem {
         inherit system;
         specialArgs = { inherit inputs; };
-        modules = [ inputs.ojuny-template.modules.nixos.host-imports ];
+        modules = [
+          inputs.ojuny-template.modules.nixos.host-imports
+        ];
       };
 
       fullTargetLatest = lib.nixosSystem {

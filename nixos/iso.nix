@@ -10,10 +10,13 @@
 let
   extensions = pkgs.callPackage ../packages/ojuny-calamares-extensions {
     templatePath = inputs.ojuny-template.outPath;
-    prepareRepo = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).prepare-repo or null;
+    prepareRepo =
+      (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).prepare-repo or null;
     regenerateHardware =
-      (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).regenerate-hardware or null;
-    bootorder = (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).ojuny-bootorder or null;
+      (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).regenerate-hardware
+        or null;
+    bootorder =
+      (inputs.ojuny-template.packages.${pkgs.stdenv.hostPlatform.system} or { }).ojuny-bootorder or null;
     mkpasswd = pkgs.mkpasswd;
   };
 
