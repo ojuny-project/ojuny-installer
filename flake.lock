@@ -2222,11 +2222,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797273575,
-        "narHash": "sha256-zZ6lOV4eHpaloC0HyaTNaDDr3tkWTWXfqLoS5z1SDGs=",
+        "lastModified": 1797283278,
+        "narHash": "sha256-yn4EfP/iqkjbtx4HPj9bwaY1FuCgF1XLpeDrwU3rNOU=",
         "owner": "ojuny-project",
         "repo": "nixpkgs-fexwrapped",
-        "rev": "a985259d645c34400834281607cec80e3518aa8b",
+        "rev": "3b0dbf5d87c4bcf68cf9f41408301f014f3fa7f1",
         "type": "github"
       },
       "original": {
@@ -2459,11 +2459,11 @@
         "nixpkgs": "nixpkgs_7"
       },
       "locked": {
-        "lastModified": 1797283214,
-        "narHash": "sha256-iljDMdkcs3BB5xyiqAIyPHyTCpsVqJJ2BukKwFb9SnI=",
+        "lastModified": 1797286414,
+        "narHash": "sha256-dP10DArRJ0ihrJ5WfLlesx61LbvREzTPvqc1WkIeDVU=",
         "owner": "ojuny-project",
         "repo": "nom-cache-discovery",
-        "rev": "56e061ad3c5d5e1b4bb90a9bf9015cda8e7fa50a",
+        "rev": "838c9dfe4df42f79b770390ebbbc4831a210ade2",
         "type": "github"
       },
       "original": {
@@ -2479,11 +2479,11 @@
         "nixpkgs": "nixpkgs_8"
       },
       "locked": {
-        "lastModified": 1797283214,
-        "narHash": "sha256-iljDMdkcs3BB5xyiqAIyPHyTCpsVqJJ2BukKwFb9SnI=",
+        "lastModified": 1797286414,
+        "narHash": "sha256-dP10DArRJ0ihrJ5WfLlesx61LbvREzTPvqc1WkIeDVU=",
         "owner": "ojuny-project",
         "repo": "nom-cache-discovery",
-        "rev": "56e061ad3c5d5e1b4bb90a9bf9015cda8e7fa50a",
+        "rev": "838c9dfe4df42f79b770390ebbbc4831a210ade2",
         "type": "github"
       },
       "original": {
@@ -2529,11 +2529,11 @@
         "nom-cache-discovery": "nom-cache-discovery_2"
       },
       "locked": {
-        "lastModified": 1797283229,
-        "narHash": "sha256-hkLo1ffsPg9dLiSTT0+L5XHUwk7I1ZlqsgE8RM6ZvZM=",
+        "lastModified": 1797286418,
+        "narHash": "sha256-mMwX987Re+9WKufWLBx8+C/eqx73EjO7nOX6qr/WPAM=",
         "owner": "ojuny-project",
         "repo": "ojuny-cli",
-        "rev": "a30a12a664052225971b27263d0fd0d6c9fe6b22",
+        "rev": "b26dab81e686298370c3cfdd1e391f02e6f82bd8",
         "type": "github"
       },
       "original": {
@@ -2683,11 +2683,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1797283248,
-        "narHash": "sha256-nMr2gxxOo4seZPX7P8ufZ+h97IS0ewC1THgBgLnPGjk=",
+        "lastModified": 1797286431,
+        "narHash": "sha256-cg3VyllTsZKMG6yM658sQjFBDmpFVK+DnGZ6/Mke1qY=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "81b72afb729294c2c7b8730210363c2a9f8fcd0a",
+        "rev": "8f40dadfae12cf8a86126b85025cb3f4cd852536",
         "type": "github"
       },
       "original": {
