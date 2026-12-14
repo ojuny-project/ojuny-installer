@@ -143,10 +143,11 @@ def output(command):
     return subprocess.check_output(command, text=True).strip()
 
 
-def run_output(command):
+def run_output(command, input_text=None):
     log("+ " + " ".join(str(part) for part in command))
     result = subprocess.run(
         command,
+        input=input_text,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -404,7 +405,11 @@ def prepare_home(settings, disk, username):
     mode = home_layout.normalize_mode(selection.get("mode"))
     if mode == home_layout.MODE_NONE:
         return None
-    append_log("home layout: {}".format(home_layout.describe(selection)))
+    append_log(
+        "home layout: {}".format(
+            home_layout.describe(selection, encrypt=bool(selection.get("encrypt")))
+        )
+    )
     mount = home_layout.prepare(
         selection,
         MOUNT,
@@ -412,6 +417,8 @@ def prepare_home(settings, disk, username):
         username,
         root_disk=os.path.realpath(disk),
         live_disks=live_medium_disks(),
+        encrypt=bool(selection.get("encrypt")),
+        passphrase=selection.get("passphrase") or "",
     )
     home_layout.normalize_home(MOUNT, username, run_output)
     return mount
@@ -909,7 +916,22 @@ def write_hardware(root, settings, home=None):
           };""" % nix_string(settings["swapSize"])
 
     home_disk = ""
-    if home and home.get("mode") == home_layout.MODE_REFORMAT:
+    if home and home.get("encrypted"):
+        home_disk = """
+      fileSystems."/home" = {
+        device = %s;
+        fsType = %s;
+      };
+      boot.initrd.luks.devices.%s = {
+        device = "/dev/disk/by-uuid/%s";
+        allowDiscards = true;
+      };""" % (
+            nix_string("/dev/mapper/" + home.get("mapper")),
+            nix_string(home.get("filesystem")),
+            nix_string(home.get("mapper")),
+            str(home.get("parent_uuid") or ""),
+        )
+    elif home and home.get("mode") == home_layout.MODE_REFORMAT:
         home_disk = """
       disko.devices.disk.home = {
         device = %s;
@@ -1057,7 +1079,7 @@ def write_hardware(root, settings, home=None):
     )
 
 
-def git_init(root):
+def git_init(root, branch=""):
     run(["git", "-C", root, "init", "-q"])
     run(["git", "-C", root, "add", "-A"])
     run(
@@ -1074,6 +1096,8 @@ def git_init(root):
             "Initial Ojuny configuration",
         ]
     )
+    if branch:
+        run(["git", "-C", root, "branch", "-M", branch])
 
 
 def write_gui_config(home, flake, host, shell):
@@ -1289,7 +1313,7 @@ def install():
     apply_settings(target, settings, username, host, runtime_flake)
     regenerate_hardware(target, firmware, disk, custom=(mode == "custom"))
     write_hardware(target, settings, home_mount)
-    git_init(target)
+    git_init(target, settings.get("templateBranch") or "")
 
     if OFFLINE:
         phase("preloading offline store")
@@ -1429,6 +1453,13 @@ def install():
     phase("saving install log")
     save_install_log()
 
+    if home_mount:
+        home_layout.unmount(
+            MOUNT,
+            run_output,
+            encrypted=home_mount.get("encrypted", False),
+            mapper=home_mount.get("mapper"),
+        )
     unmount()
 
     phase("installation finished")

@@ -17,6 +17,8 @@ MODES = (MODE_NONE, MODE_REFORMAT, MODE_EXISTING)
 FILESYSTEMS = ("ext4", "btrfs", "xfs", "f2fs")
 
 ESP_PARTTYPE = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+HOME_MAPPER = "crypthome"
+LUKS_FILESYSTEM = "crypto_luks"
 USERNAME_RE = re.compile(r"[a-z_][a-z0-9_-]*")
 
 
@@ -126,7 +128,7 @@ def disk_has_mounted_partition(disk, run):
     return False
 
 
-def validate(selection, run, root_disk=None, live_disks=()):
+def validate(selection, run, root_disk=None, live_disks=(), encrypt=False, passphrase=None):
     mode = normalize_mode(selection.get("mode"))
     if mode == MODE_NONE:
         return mode
@@ -152,6 +154,8 @@ def validate(selection, run, root_disk=None, live_disks=()):
         if disk_has_mounted_partition(real, run):
             raise HomeLayoutError("refusing to use a mounted device as /home")
         normalize_filesystem(selection.get("filesystem"))
+        if encrypt and not passphrase:
+            raise HomeLayoutError("an encryption passphrase is required for /home")
         return mode
 
     partition = selection.get("partition")
@@ -171,9 +175,11 @@ def validate(selection, run, root_disk=None, live_disks=()):
     if partition_type(real, run) == ESP_PARTTYPE:
         raise HomeLayoutError("refusing to use the EFI system partition as /home")
     filesystem = blkid(real, run, "TYPE").lower()
-    if filesystem not in FILESYSTEMS:
+    if filesystem == LUKS_FILESYSTEM and not passphrase:
+        raise HomeLayoutError("a passphrase is required for the LUKS /home partition")
+    if filesystem not in FILESYSTEMS and filesystem != LUKS_FILESYSTEM:
         raise HomeLayoutError(
-            "existing /home must be {}, found {}".format(
+            "existing /home must be {}, LUKS, found {}".format(
                 ", ".join(FILESYSTEMS), filesystem or "no filesystem"
             )
         )
@@ -197,8 +203,17 @@ def prepare(
     gid=100,
     root_disk=None,
     live_disks=(),
+    encrypt=False,
+    passphrase=None,
 ):
-    mode = validate(selection, run, root_disk=root_disk, live_disks=live_disks)
+    mode = validate(
+        selection,
+        run,
+        root_disk=root_disk,
+        live_disks=live_disks,
+        encrypt=encrypt,
+        passphrase=passphrase,
+    )
     if mode == MODE_NONE:
         return None
     if not username or not USERNAME_RE.fullmatch(username):
@@ -209,6 +224,10 @@ def prepare(
     run(["install", "-d", "-m", "0755", home])
 
     source = selection.get("disk") if mode == MODE_REFORMAT else selection.get("partition")
+    encrypted = False
+    mapper = None
+    parent_uuid = None
+
     if mode == MODE_REFORMAT:
         disk = os.path.realpath(selection["disk"])
         filesystem = normalize_filesystem(selection.get("filesystem"))
@@ -218,26 +237,86 @@ def prepare(
         run(["partprobe", disk])
         run(["udevadm", "settle"])
         wait_for_device(partition)
-        run(format_command(filesystem, partition))
-        run(["mount", "-t", filesystem, partition, home])
+        if encrypt:
+            run(
+                [
+                    "cryptsetup",
+                    "luksFormat",
+                    "--type",
+                    "luks2",
+                    "--batch-mode",
+                    "--key-file",
+                    "-",
+                    partition,
+                ],
+                input_text=passphrase,
+            )
+            run(
+                ["cryptsetup", "open", "--key-file", "-", partition, HOME_MAPPER],
+                input_text=passphrase,
+            )
+            wait_for_device("/dev/mapper/" + HOME_MAPPER)
+            encrypted = True
+            mapper = HOME_MAPPER
+            parent_uuid = blkid(partition, run, "UUID")
+            mount_device = "/dev/mapper/" + HOME_MAPPER
+            hardware_device = mount_device
+        else:
+            mount_device = partition
+            hardware_device = source or partition
+        try:
+            run(format_command(filesystem, mount_device))
+            run(["mount", "-t", filesystem, mount_device, home])
+        except Exception:
+            if encrypted and mapper:
+                run(["cryptsetup", "close", mapper])
+            raise
     else:
         partition = os.path.realpath(selection["partition"])
         filesystem = blkid(partition, run, "TYPE").lower()
-        if filesystem not in FILESYSTEMS:
-            raise HomeLayoutError(
-                "existing /home must be {}, found {}".format(
-                    ", ".join(FILESYSTEMS), filesystem or "no filesystem"
-                )
+        if filesystem == LUKS_FILESYSTEM:
+            run(
+                ["cryptsetup", "open", "--key-file", "-", partition, HOME_MAPPER],
+                input_text=passphrase,
             )
-        run(["mount", "-t", filesystem, partition, home])
+            wait_for_device("/dev/mapper/" + HOME_MAPPER)
+            encrypted = True
+            mapper = HOME_MAPPER
+            parent_uuid = blkid(partition, run, "UUID")
+            mount_device = "/dev/mapper/" + HOME_MAPPER
+            filesystem = blkid(mount_device, run, "TYPE").lower()
+            if filesystem not in FILESYSTEMS:
+                run(["cryptsetup", "close", HOME_MAPPER])
+                raise HomeLayoutError(
+                    "existing LUKS /home must contain {}".format(", ".join(FILESYSTEMS))
+                )
+        else:
+            if filesystem not in FILESYSTEMS:
+                raise HomeLayoutError(
+                    "existing /home must be {}, found {}".format(
+                        ", ".join(FILESYSTEMS), filesystem or "no filesystem"
+                    )
+                )
+            mount_device = partition
+        hardware_device = mount_device
+        try:
+            run(["mount", "-t", filesystem, mount_device, home])
+        except Exception:
+            if encrypted and mapper:
+                run(["cryptsetup", "close", mapper])
+            raise
 
-    uuid = blkid(partition, run, "UUID")
+    uuid = blkid(mount_device, run, "UUID")
     return {
         "mode": mode,
-        "device": source or partition,
+        "device": hardware_device,
+        "mount_device": mount_device,
         "partition": partition,
         "filesystem": filesystem,
         "uuid": uuid,
+        "encrypted": encrypted,
+        "mapper": mapper,
+        "parent_uuid": parent_uuid,
         "mountpoint": home,
     }
 
@@ -276,19 +355,29 @@ def normalize_home(target_root, username, run, uid=1000, gid=100):
     return target
 
 
-def unmount(target_root, run):
+def unmount(target_root, run, encrypted=False, mapper=None):
     home = os.path.join(os.path.abspath(target_root), "home")
     if is_mounted(home):
         run(["umount", home])
+    if encrypted and mapper:
+        run(["cryptsetup", "close", mapper])
 
 
-def describe(selection):
+def describe(selection, encrypt=False):
     mode = normalize_mode(selection.get("mode"))
     if mode == MODE_NONE:
         return "no separate /home"
     if mode == MODE_REFORMAT:
-        return "reformat {} as {} at /home".format(
+        suffix = " with LUKS" if encrypt else ""
+        return "reformat {} as {} at /home{}".format(
             selection.get("disk") or "a disk",
             normalize_filesystem(selection.get("filesystem")),
+            suffix,
         )
-    return "use {} as /home".format(selection.get("partition") or "a partition")
+    filesystem = str(selection.get("filesystem") or "").lower()
+    return "use {} as /home{}".format(
+        selection.get("partition") or "a partition",
+        " with LUKS"
+        if encrypt or filesystem in (LUKS_FILESYSTEM, "luks", "luks2")
+        else "",
+    )

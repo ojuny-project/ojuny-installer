@@ -11,6 +11,8 @@ Rectangle {
     color: "#2d353b"
 
     property var deviceList: Global.value("ojuny_home_devices") || []
+    property var diskOptions: []
+    property var partitionOptions: []
     property bool reuseHome: Global.value("reuseHome") === true
 
     function usableDisk(device) {
@@ -43,6 +45,15 @@ Rectangle {
         return name === "ext4" || name === "btrfs" || name === "xfs" || name === "f2fs"
     }
 
+    function isLuks(value) {
+        var name = String(value || "").toLowerCase()
+        return name === "luks" || name === "luks2" || name === "crypto_luks"
+    }
+
+    function usablePartition(partition) {
+        return supportedFilesystem(partition.fs) || isLuks(partition.fs)
+    }
+
     function partitionList() {
         var result = []
         for (var index = 0; index < deviceList.length; index++) {
@@ -52,7 +63,7 @@ Rectangle {
             var partitions = device.partitions || []
             for (var partIndex = 0; partIndex < partitions.length; partIndex++) {
                 var partition = partitions[partIndex]
-                if (!partition.path || partition.mountPoint || !supportedFilesystem(partition.fs))
+                if (!partition.path || partition.mountPoint || !usablePartition(partition))
                     continue
                 result.push(partition)
             }
@@ -65,12 +76,25 @@ Rectangle {
         var result = []
         for (var index = 0; index < partitions.length; index++) {
             var partition = partitions[index]
-            var label = partition.path + "  " + String(partition.fs || "").toUpperCase()
+            var name = isLuks(partition.fs) ? "LUKS" : String(partition.fs || "").toUpperCase()
+            var label = partition.path + "  " + name
             if (partition.label)
                 label += "  " + partition.label
             result.push(label)
         }
         return result
+    }
+
+    function selectedExistingLuks() {
+        var partitions = partitionList()
+        var partition = partitions[partitionCombo.currentIndex]
+        return partition ? isLuks(partition.fs) : false
+    }
+
+    function selectedFilesystem() {
+        var partitions = partitionList()
+        var partition = partitions[partitionCombo.currentIndex]
+        return partition ? String(partition.fs || "") : ""
     }
 
     function updateSelection() {
@@ -85,17 +109,22 @@ Rectangle {
             Global.insert("ojuny_home_device", device ? device.path : "")
             Global.insert("ojuny_home_partition", "")
             Global.insert("ojuny_home_filesystem", filesystemCombo.currentText || "ext4")
+            Global.insert("ojuny_home_encrypt", encryptCheckBox.checked)
         } else if (mode === "existing") {
             var partitions = partitionList()
             var partition = partitions[partitionCombo.currentIndex]
             Global.insert("ojuny_home_device", "")
             Global.insert("ojuny_home_partition", partition ? partition.path : "")
             Global.insert("ojuny_home_filesystem", partition ? String(partition.fs || "") : "")
+            Global.insert("ojuny_home_encrypt", selectedExistingLuks())
         } else {
             Global.insert("ojuny_home_device", "")
             Global.insert("ojuny_home_partition", "")
             Global.insert("ojuny_home_filesystem", "ext4")
+            Global.insert("ojuny_home_encrypt", false)
+            passphraseField.text = ""
         }
+        Global.insert("ojuny_home_passphrase", passphraseField.text)
     }
 
     ColumnLayout {
@@ -110,6 +139,13 @@ Rectangle {
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
             text: qsTr("Optionally use a second drive for /home. The root disk keeps the system; the home drive keeps the primary user's files. Reformatting destroys the selected drive. Reusing a partition keeps its data.")
+        }
+
+        Text {
+            Layout.fillWidth: true
+            color: "#d3c6aa"
+            wrapMode: Text.WordWrap
+            text: qsTr("LUKS is optional for a reformatted home drive. An existing LUKS partition asks for its passphrase and is opened for the install. The boot passphrase is prompted by initrd. vfat and NTFS home partitions are rejected.")
         }
 
         Text {
@@ -169,7 +205,7 @@ Rectangle {
             ComboBox {
                 id: diskCombo
                 Layout.fillWidth: true
-                model: diskLabels()
+                model: diskOptions
                 onCurrentIndexChanged: updateSelection()
             }
 
@@ -199,8 +235,45 @@ Rectangle {
             ComboBox {
                 id: partitionCombo
                 Layout.fillWidth: true
-                model: partitionLabels()
+                model: partitionOptions
                 onCurrentIndexChanged: updateSelection()
+            }
+        }
+
+        CheckBox {
+            id: encryptCheckBox
+            text: qsTr("Encrypt the home drive with LUKS2")
+            visible: homeEnabled.checked && reformatButton.checked && !reuseHome
+            enabled: visible
+            palette.windowText: "#d3c6aa"
+            palette.highlight: "#a7c080"
+            onCheckedChanged: updateSelection()
+        }
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            visible: homeEnabled.checked && !reuseHome
+                && ((reformatButton.checked && encryptCheckBox.checked)
+                    || existingButton.checked)
+
+            Label {
+                text: qsTr("Home passphrase")
+                color: "#d3c6aa"
+            }
+
+            TextField {
+                id: passphraseField
+                Layout.fillWidth: true
+                color: "#d3c6aa"
+                echoMode: TextInput.Password
+                placeholderText: qsTr("Required for LUKS /home, optional otherwise")
+                background: Rectangle {
+                    color: "#343f44"
+                    border.color: "#475258"
+                    radius: 3
+                }
+                onTextChanged: Global.insert("ojuny_home_passphrase", text)
             }
         }
 
@@ -231,13 +304,61 @@ Rectangle {
         Item { Layout.fillHeight: true }
     }
 
+    function refreshDeviceList() {
+        var next = Global.value("ojuny_home_devices") || []
+        if (JSON.stringify(next) === JSON.stringify(deviceList))
+            return
+
+        var disks = diskList()
+        var currentDisk = disks[diskCombo.currentIndex]
+        var selectedDisk = currentDisk ? currentDisk.path : ""
+        var partitions = partitionList()
+        var currentPartition = partitions[partitionCombo.currentIndex]
+        var selectedPartition = currentPartition ? currentPartition.path : ""
+
+        deviceList = next
+        diskOptions = diskLabels()
+        partitionOptions = partitionLabels()
+        reuseHome = Global.value("reuseHome") === true
+
+        var newDisks = diskList()
+        for (var diskIndex = 0; diskIndex < newDisks.length; diskIndex++) {
+            if (newDisks[diskIndex].path === selectedDisk) {
+                diskCombo.currentIndex = diskIndex
+                break
+            }
+        }
+        var newPartitions = partitionList()
+        for (var partIndex = 0; partIndex < newPartitions.length; partIndex++) {
+            if (newPartitions[partIndex].path === selectedPartition) {
+                partitionCombo.currentIndex = partIndex
+                break
+            }
+        }
+        if (diskCombo.count > 0 && diskCombo.currentIndex < 0)
+            diskCombo.currentIndex = 0
+        if (partitionCombo.count > 0 && partitionCombo.currentIndex < 0)
+            partitionCombo.currentIndex = 0
+        updateSelection()
+    }
+
+    Timer {
+        interval: 500
+        running: true
+        repeat: true
+        onTriggered: refreshDeviceList()
+    }
+
     Component.onCompleted: {
         deviceList = Global.value("ojuny_home_devices") || []
+        diskOptions = diskLabels()
+        partitionOptions = partitionLabels()
         var mode = Global.value("ojuny_home_mode") || "none"
         var enabled = mode !== "none"
         homeEnabled.checked = enabled
         reformatButton.checked = mode !== "existing"
         existingButton.checked = mode === "existing"
+        encryptCheckBox.checked = Global.value("ojuny_home_encrypt") === true
 
         var disk = Global.value("ojuny_home_device") || ""
         var disks = diskList()
@@ -265,6 +386,7 @@ Rectangle {
             }
         }
 
+        passphraseField.text = Global.value("ojuny_home_passphrase") || ""
         if (!Global.contains("ojuny_home_mode"))
             Global.insert("ojuny_home_mode", mode)
         updateSelection()

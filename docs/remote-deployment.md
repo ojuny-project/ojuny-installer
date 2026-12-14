@@ -1,5 +1,11 @@
 # Remote deployment
 
+> **Deprecated.** The `remote-setup.sh`, `remote-install.sh` and
+> `prepare-remote-repository.sh` scripts, and their `remote-setup`,
+> `remote-install` and `prepare-remote-repository` flake apps, are deprecated.
+> Use [nix-connect](https://github.com/ojuny-project/nix-connect) for remote
+> deployment. This page documents the old path for existing setups.
+
 Two paths are supported:
 
 - `deploy-rs` for a target that already runs NixOS or Ojuny.
@@ -7,7 +13,7 @@ Two paths are supported:
 
 Both scripts are flake apps. They do not depend on a checkout at a fixed path.
 
-## Remote setup with deploy-rs
+## Remote setup with deploy-rs (deprecated)
 
 ```sh
 nix run github:ojuny-project/ojuny-template#remote-setup -- \
@@ -33,7 +39,7 @@ Options:
 `deploy-rs`, `disko` and `nixos-anywhere` available so it can deploy other
 machines later.
 
-## Remote install with nixos-anywhere
+## Remote install with nixos-anywhere (deprecated)
 
 Prepare a repository and install in one step:
 
@@ -60,7 +66,7 @@ deploy-rs, disko and nixos-anywhere and opens SSH. It is off by default. The
 generated hardware page enables it only for machines that are prepared for
 remote deployment.
 
-Prepare a repository without installing:
+Prepare a repository without installing (deprecated):
 
 ```sh
 nix run github:ojuny-project/ojuny-template#prepare-remote-repository -- \

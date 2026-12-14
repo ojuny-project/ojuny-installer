@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT="${OJUNY_INSTALLER_SOURCE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 flake="${OJUNY_FLAKE:-}"
+branch=""
 disk="auto"
 firmware="auto"
 mode="bundled"
@@ -20,6 +21,8 @@ home_mode="none"
 home_disk=""
 home_partition=""
 home_filesystem="ext4"
+home_encrypt=0
+home_passphrase=""
 encryption_enable=0
 encryption_passphrase=""
 confirm_seconds="10"
@@ -47,6 +50,8 @@ the flake and leaves the modified copy at /home/<user>/repos/nix-flake.
 Options:
   --template URL|PATH    Template fork used through --override-input
   --flake URL|PATH       Alias for --template
+  --branch NAME         Git branch of the template (empty uses its default,
+                        not supported with a local template path)
   --disk DEVICE         Target disk, or auto to select at boot (default: auto)
   --firmware auto|efi|bios
                         Target firmware (default: auto)
@@ -64,6 +69,9 @@ Options:
   --home-disk DEVICE    Whole disk for home-mode reformat
   --home-partition DEV  Existing partition for home-mode existing
   --home-filesystem FS  ext4, btrfs, xfs or f2fs for home-mode reformat (default: ext4)
+  --home-encrypt        Encrypt a reformatted home drive with LUKS2
+  --home-passphrase PASS
+                        LUKS passphrase for the home drive or an existing LUKS home
   --encrypt             Enable LUKS2 root encryption
   --encryption-passphrase PASS
                         LUKS passphrase (prompted when --encrypt is used)
@@ -82,6 +90,53 @@ Options:
 EOF
 }
 
+is_git_template_ref() {
+  case "$1" in
+    github:* | gitlab:* | git+* | http://* | https://* | ssh://* | git@*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+ls_remote_ref() {
+  local ref="$1"
+  case "$ref" in
+    github:*) ref="https://github.com/${ref#github:}" ;;
+    gitlab:*) ref="https://gitlab.com/${ref#gitlab:}" ;;
+    git+*) ref="${ref#git+}" ;;
+  esac
+  printf '%s\n' "$ref"
+}
+
+list_template_branches() {
+  local ref
+  ref="$(ls_remote_ref "$1")"
+  git ls-remote --heads -- "$ref" 2>/dev/null
+}
+
+apply_branch_to_ref() {
+  local ref="$1"
+  local branch="$2"
+  if [ -z "$branch" ]; then
+    printf '%s\n' "$ref"
+    return
+  fi
+  case "$ref" in
+    github:* | gitlab:*)
+      printf '%s/%s\n' "$ref" "$branch"
+      ;;
+    git+* | http://* | https://* | ssh://* | git@*)
+      case "$ref" in
+        *\?*) printf '%s&ref=%s\n' "$ref" "$branch" ;;
+        *) printf '%s?ref=%s\n' "$ref" "$branch" ;;
+      esac
+      ;;
+    *)
+      echo "make-unattended-iso: cannot apply a branch to $ref" >&2
+      return 1
+      ;;
+  esac
+}
+
 if [ "$#" -eq 0 ] && [ -t 0 ]; then
   interactive=1
 fi
@@ -90,6 +145,10 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --template | --flake)
       flake="${2:-}"
+      shift 2
+      ;;
+    --branch)
+      branch="${2:-}"
       shift 2
       ;;
     --disk)
@@ -150,6 +209,15 @@ while [ "$#" -gt 0 ]; do
       ;;
     --home-filesystem)
       home_filesystem="${2:-}"
+      shift 2
+      ;;
+    --home-encrypt)
+      home_encrypt=1
+      shift
+      ;;
+    --home-passphrase)
+      home_encrypt=1
+      home_passphrase="${2:-}"
       shift 2
       ;;
     --encrypt)
@@ -249,6 +317,21 @@ EOF
   read -r -p "Template URL or path [github:ojuny-project/ojuny-template]: " answer
   flake="${answer:-github:ojuny-project/ojuny-template}"
 
+  if is_git_template_ref "$flake"; then
+    if branch_list="$(list_template_branches "$flake")"; then
+      if [ -n "$branch_list" ]; then
+        echo "Available branches:"
+        while IFS=$'\t' read -r _ ref; do
+          printf '  %s\n' "${ref#refs/heads/}"
+        done <<<"$branch_list"
+      fi
+    else
+      echo "make-unattended-iso: could not list branches from $flake" >&2
+    fi
+    read -r -p "Branch (empty uses the repository default): " answer
+    branch="$answer"
+  fi
+
   read -r -p "Target disk [auto]: " answer
   disk="${answer:-auto}"
 
@@ -305,8 +388,21 @@ EOF
           ;;
       esac
     done
+    read -r -p "Encrypt the home drive with LUKS2? [y/N]: " answer
+    case "$answer" in
+      [yY]*)
+        home_encrypt=1
+        read -r -s -p "Home LUKS passphrase: " home_passphrase
+        echo
+        ;;
+      *)
+        home_encrypt=0
+        ;;
+    esac
   elif [ "$home_mode" = "existing" ]; then
     read -r -p "Existing home partition: " home_partition
+    read -r -s -p "Home LUKS passphrase (empty for a plain filesystem): " home_passphrase
+    echo
   fi
 
   read -r -p "Swap size, 0 to disable [0]: " answer
@@ -379,11 +475,16 @@ fi
 work_dir="$(mktemp -d)"
 trap 'rm -rf "$work_dir"' EXIT
 
+template_local=0
 flake_ref="$flake"
 case "$flake" in
-  http://* | https://* | git+* | ssh://* | git@* | github:* | gitlab:* | path:*)
+  http://* | https://* | git+* | ssh://* | git@* | github:* | gitlab:*)
+    ;;
+  path:*)
+    template_local=1
     ;;
   *)
+    template_local=1
     if [ ! -f "$flake/flake.nix" ] || [ ! -d "$flake/modules" ]; then
       echo "make-unattended-iso: $flake is not an ojuny-template repository" >&2
       exit 1
@@ -391,6 +492,15 @@ case "$flake" in
     flake_ref="path:$(cd "$flake" && pwd)"
     ;;
 esac
+
+if [ -n "$branch" ] && [ "$template_local" -eq 1 ]; then
+  echo "make-unattended-iso: --branch cannot be used with a local template path" >&2
+  exit 2
+fi
+
+if [ -n "$branch" ]; then
+  flake_ref="$(apply_branch_to_ref "$flake" "$branch")"
+fi
 
 case "$mode" in
   custom | bundled) ;;
@@ -460,6 +570,11 @@ if [ "$home_mode" = "existing" ]; then
       exit 2
       ;;
   esac
+fi
+
+if [ "$home_encrypt" -eq 1 ] && [ -z "$home_passphrase" ]; then
+  echo "make-unattended-iso: home encryption requires a passphrase" >&2
+  exit 2
 fi
 
 if [ -z "$disk" ]; then
@@ -560,12 +675,15 @@ export OJUNY_HOME_MODE="$home_mode"
 export OJUNY_HOME_DISK="$home_disk"
 export OJUNY_HOME_PARTITION="$home_partition"
 export OJUNY_HOME_FILESYSTEM="$home_filesystem"
+export OJUNY_HOME_ENCRYPT="$home_encrypt"
+export OJUNY_HOME_PASSPHRASE="$home_passphrase"
 export OJUNY_ENCRYPTION_ENABLE="$encryption_enable"
 export OJUNY_ENCRYPTION_PASSPHRASE="$encryption_passphrase"
 export OJUNY_CONFIRM_SECONDS="$confirm_seconds"
 export OJUNY_FINAL_ACTION="$final_action"
 export OJUNY_CLONE_RELATIVE="$clone_relative"
 export OJUNY_STATE_VERSION="$state_version"
+export OJUNY_TEMPLATE_BRANCH="$branch"
 export OJUNY_SETTINGS_JSON="$tmp/settings.json"
 
 python3 <<'PY'
@@ -603,6 +721,8 @@ settings = {
         "disk": optional("OJUNY_HOME_DISK"),
         "partition": optional("OJUNY_HOME_PARTITION"),
         "filesystem": os.environ["OJUNY_HOME_FILESYSTEM"],
+        "encrypt": os.environ["OJUNY_HOME_ENCRYPT"] == "1",
+        "passphrase": optional("OJUNY_HOME_PASSPHRASE"),
     },
     "encryption": {
         "enable": os.environ["OJUNY_ENCRYPTION_ENABLE"] == "1",
@@ -610,6 +730,7 @@ settings = {
     },
     "cloneRelative": os.environ["OJUNY_CLONE_RELATIVE"],
     "stateVersion": os.environ["OJUNY_STATE_VERSION"],
+    "templateBranch": optional("OJUNY_TEMPLATE_BRANCH"),
     "confirmSeconds": int(os.environ["OJUNY_CONFIRM_SECONDS"]),
     "finalAction": os.environ["OJUNY_FINAL_ACTION"],
 }

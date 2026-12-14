@@ -92,6 +92,8 @@ def main():
     require(home_qml, "ojuny_home_mode", "home.qml", errors)
     require(home_qml, "ojuny_home_devices", "home.qml", errors)
     require(home_qml, "ojuny_home_partition", "home.qml", errors)
+    require(home_qml, "ojuny_home_encrypt", "home.qml", errors)
+    require(home_qml, "ojuny_home_passphrase", "home.qml", errors)
     require(main, "custom_prepare", "main.py", errors)
     require(main, "custom_hardware", "main.py", errors)
     require(main, "configure_template(", "main.py", errors)
@@ -216,6 +218,8 @@ def main():
     require(make_unattended, "custom", "make-unattended-iso.sh", errors)
     require(make_unattended, "OJUNY_HOME_MODE", "make-unattended-iso.sh", errors)
     require(make_unattended, "OJUNY_HOME_PARTITION", "make-unattended-iso.sh", errors)
+    require(make_unattended, "OJUNY_HOME_ENCRYPT", "make-unattended-iso.sh", errors)
+    require(make_unattended, "OJUNY_HOME_PASSPHRASE", "make-unattended-iso.sh", errors)
     reject(make_unattended, "prepared", "make-unattended-iso.sh", errors)
 
     require(attended_doc, "buddy-link flow", "attended-install.md", errors)

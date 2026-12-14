@@ -21,9 +21,12 @@
     disk = null;
     partition = null;
     filesystem = "ext4";
+    encrypt = false;
+    passphrase = null;
   };
   cloneRelative = "repos/nix-flake";
   stateVersion = "26.11";
+  templateBranch = "";
   confirmSeconds = 10;
   finalAction = "reboot";
 }

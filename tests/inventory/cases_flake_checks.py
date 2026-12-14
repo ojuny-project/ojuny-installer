@@ -286,13 +286,14 @@ row(
 # INVENTORY: checks.6.1
 row(
     "checks.6.1",
-    "default embeds the nine check outputs",
+    "default embeds the ten check outputs",
     lambda: source(
         "flake.nix",
         "self.checks.${system}.format",
         "self.checks.${system}.extensions",
         "self.checks.${system}.module",
         "self.checks.${system}.unattended",
+        "self.checks.${system}.unattended-home",
         "self.checks.${system}.offline-install-closure",
         "self.checks.${system}.install-report",
         "self.checks.${system}.ojuny-progress",
@@ -312,7 +313,7 @@ row(
 def _aggregate_references():
     body = flake_check_body("default")
     names = re.findall(r"self\.checks\.\$\{system\}\.([a-z-]+)", body)
-    assert len(names) == 9
+    assert len(names) == 10
     for name in names:
         assert re.search(r"\n\s+" + re.escape(name) + r"\s*=", read("flake.nix"))
 

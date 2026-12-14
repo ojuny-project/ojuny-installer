@@ -873,6 +873,8 @@ row("calamares.34.2", "the home page writes the global storage keys", lambda: so
     'Global.insert("ojuny_home_device"',
     'Global.insert("ojuny_home_partition"',
     'Global.insert("ojuny_home_filesystem"',
+    'Global.insert("ojuny_home_encrypt"',
+    'Global.insert("ojuny_home_passphrase"',
 ))
 
 # INVENTORY: calamares.34.3

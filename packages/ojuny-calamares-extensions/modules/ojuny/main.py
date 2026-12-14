@@ -461,6 +461,8 @@ def home_selection():
         "disk": storage.value("ojuny_home_device") or "",
         "partition": storage.value("ojuny_home_partition") or "",
         "filesystem": storage.value("ojuny_home_filesystem") or "ext4",
+        "encrypt": bool(storage.value("ojuny_home_encrypt")),
+        "passphrase": storage.value("ojuny_home_passphrase") or "",
     }
 
 
@@ -486,13 +488,19 @@ def prepare_home(root, username, partitions):
                 "turn off the separate home drive or remove that mount"
             )
     root_disk = root_disk_from_partitions(partitions)
-    append_log("home layout: {}".format(home_layout.describe(selection)))
+    append_log(
+        "home layout: {}".format(
+            home_layout.describe(selection, encrypt=selection["encrypt"])
+        )
+    )
     mount = home_layout.prepare(
         selection,
         root,
         home_runner,
         username,
         root_disk=root_disk,
+        encrypt=selection["encrypt"],
+        passphrase=selection["passphrase"],
     )
     home_layout.normalize_home(root, username, home_runner)
     return mount
@@ -2191,6 +2199,11 @@ def run():
     finally:
         if HOME_MOUNT and TARGET_ROOT:
             try:
-                home_layout.unmount(TARGET_ROOT, home_runner)
+                home_layout.unmount(
+                    TARGET_ROOT,
+                    home_runner,
+                    encrypted=HOME_MOUNT.get("encrypted", False),
+                    mapper=HOME_MOUNT.get("mapper"),
+                )
             except Exception as error:
                 append_log("could not unmount the home drive: {}".format(error))

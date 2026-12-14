@@ -30,7 +30,7 @@ Images land in `result/iso/*.iso`; offline images carry the full system runtime 
 nix run github:ojuny-project/ojuny-installer#make-unattended-iso
 ```
 
-Build the persistent image:
+Build the persistent image (deprecated, use `ojuny-liveimg` for image creation):
 
 ```sh
 nix run .#make-persistent-image
@@ -67,7 +67,7 @@ Write the ISO with Etcher or Rufus. For the raw persistent image, [docs/persiste
 - Attended: boot the ISO and complete the Calamares pages. See [docs/attended-install.md](docs/attended-install.md). Choose the bundled template or paste a custom template repository link. A custom install keeps that setup and writes your user, hostname and hardware into the clone. The home page optionally uses a second drive as `/home`, either reformatted or reused without formatting.
 - Unattended: build with `make-unattended-iso`; the service wipes the configured disk. See [docs/unattended-install.md](docs/unattended-install.md).
 - Offline: use an attended or unattended full-system image. See [docs/offline-install.md](docs/offline-install.md).
-- Remote: deploy-rs for an existing NixOS target, nixos-anywhere for a machine without NixOS. See [docs/remote-deployment.md](docs/remote-deployment.md).
+- Remote: use [nix-connect](https://github.com/ojuny-project/nix-connect). The template's `remote-setup.sh`, `remote-install.sh` and `prepare-remote-repository.sh` scripts, and their `remote-setup`, `remote-install` and `prepare-remote-repository` apps, are deprecated. See [docs/remote-deployment.md](docs/remote-deployment.md).
 
 The attended and unattended installers copy the template to
 `/home/<user>/repos/nix-flake` and write the discovered `system-hardware`,
@@ -100,7 +100,9 @@ ships one.
   or swap with hibernate.
 - Every attended and unattended install can use a second drive as `/home`. The
   reformat mode destroys the selected drive. The existing mode keeps the
-  partition and accepts ext4, btrfs, xfs and f2fs. vfat, NTFS and LUKS home
+  partition and accepts ext4, btrfs, xfs and f2fs. LUKS is optional for a
+  reformatted home drive and supported for an existing LUKS home with its
+  passphrase; the boot passphrase is prompted by initrd. vfat and NTFS home
   partitions are rejected. The installer renames the single existing user
   directory to the primary account and sets its ownership to `1000:100`.
 - Windows must be installed first; Windows recreates the ESP and removes a
@@ -120,14 +122,18 @@ ships one.
   before release.
 - Offline images cover the default full system; unusual hardware, out-of-tree drivers and optional patches still need network.
 - Ten prebuilt applications dominate build time.
+- `remote-setup.sh`, `remote-install.sh`, `prepare-remote-repository.sh` and
+  `make-persistent-image` are deprecated, together with the matching flake
+  apps. Use nix-connect for remote deployment and `ojuny-liveimg` for image
+  creation.
 
 ## Documentation
 
 - [Attended install tests](docs/attended-install.md): the attended flow and pending runs.
 - [Unattended install ISO](docs/unattended-install.md): each variant and the install flow.
 - [Offline install ISOs](docs/offline-install.md): store contents and size limit.
-- [Persistent image](docs/persistent-image.md): the tmpfs root and persistent home.
-- [Remote deployment](docs/remote-deployment.md): deploy-rs and nixos-anywhere.
+- [Persistent image](docs/persistent-image.md): deprecated; use `ojuny-liveimg`.
+- [Remote deployment](docs/remote-deployment.md): deprecated; use nix-connect.
 
 ## Contributing
 

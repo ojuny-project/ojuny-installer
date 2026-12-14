@@ -45,12 +45,14 @@ origin, partition, summary, install, finished.
 - The home page optionally uses a second drive for `/home`. Reformat destroys
   the selected whole disk and creates one GPT partition. Existing mounts the
   selected partition without formatting it. The existing partition must be
-  ext4, btrfs, xfs or f2fs; vfat, NTFS and LUKS are rejected. The installer
-  mounts the home drive before hardware generation, so the generated
-  `system-hardware` module records its UUID. It renames a single existing user
-  directory to the primary account and recursively sets ownership to
-  `1000:100`. The page is disabled when the partition page already reuses a
-  `/home` partition.
+  ext4, btrfs, xfs or f2fs, or LUKS with a passphrase; vfat and NTFS are
+  rejected. LUKS is optional for reformat. An existing LUKS home is opened with
+  the entered passphrase, and the generated hardware module carries the initrd
+  LUKS entry. The installer mounts the home drive before hardware generation,
+  so the generated `system-hardware` module records its UUID. It renames a
+  single existing user directory to the primary account and recursively sets
+  ownership to `1000:100`. The page is disabled when the partition page already
+  reuses a `/home` partition.
 - Install Windows first. Windows recreates the ESP when it installs and removes
   a Linux bootloader installed before it. Do not resize the 200 MiB Windows ESP.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves

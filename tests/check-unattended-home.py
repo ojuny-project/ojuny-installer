@@ -79,6 +79,29 @@ def main():
         print("FAIL: existing home filesystem is missing")
         return 1
 
+    encrypted = generate(
+        {
+            "mode": "reformat",
+            "device": "/dev/mapper/crypthome",
+            "filesystem": "ext4",
+            "encrypted": True,
+            "mapper": "crypthome",
+            "parent_uuid": "luks-parent-uuid",
+        }
+    )
+    if 'fileSystems."/home"' not in encrypted:
+        print("FAIL: encrypted home filesystem is missing")
+        return 1
+    if 'boot.initrd.luks.devices."crypthome"' not in encrypted:
+        print("FAIL: encrypted home initrd entry is missing")
+        return 1
+    if "crypthome" not in encrypted or "luks-parent-uuid" not in encrypted:
+        print("FAIL: encrypted home mapper or parent UUID is missing")
+        return 1
+    if "disko.devices.disk.home" in encrypted:
+        print("FAIL: encrypted home must not use the disko home disk")
+        return 1
+
     none = generate(None)
     if "disko.devices.disk.home" in none:
         print("FAIL: home disk was generated for mode none")

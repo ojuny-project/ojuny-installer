@@ -68,12 +68,15 @@ Rectangle {
 
     function homeLine() {
         var mode = Global.value("ojuny_home_mode") || "none"
+        var encrypted = Global.value("ojuny_home_encrypt") === true
         if (mode === "none")
             return qsTr("No separate home drive")
         if (mode === "existing")
             return qsTr("Existing partition ") + (Global.value("ojuny_home_partition") || qsTr("not set"))
+                + (encrypted ? qsTr(" (LUKS)") : "")
         var filesystem = Global.value("ojuny_home_filesystem") || "ext4"
-        return qsTr("Reformat ") + (Global.value("ojuny_home_device") || qsTr("not set")) + " (" + filesystem + ")"
+        return qsTr("Reformat ") + (Global.value("ojuny_home_device") || qsTr("not set"))
+            + " (" + filesystem + (encrypted ? qsTr(", LUKS") : "") + ")"
     }
 
     function buildSummary() {

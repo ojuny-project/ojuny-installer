@@ -1,5 +1,9 @@
 # Persistent image
 
+> **Deprecated.** `make-persistent-image` is deprecated. Use `ojuny-liveimg` for
+> image creation. This page documents the existing installer target for
+> existing setups.
+
 The base persistent image is a raw `.img` built from the Ojuny template. It can
 be written directly with Etcher or Rufus in DD mode. Ventoy can boot the same
 image as a virtual disk. Ventoy is not required.
@@ -18,13 +22,13 @@ image as a virtual disk. Ventoy is not required.
 Package installs and system changes written to `/nix` live in the tmpfs overlay
 until reboot. Updates are not persistent. Home files are persistent.
 
-## Build
+## Build (deprecated)
 
 ```sh
 nix run github:ojuny-project/ojuny-installer#make-persistent-image
 ```
 
-The script runs the disko image builder and writes:
+The deprecated script runs the disko image builder and writes:
 
 - `ojuny-persistent.img`
 - `ojuny-persistent.qcow2` when `--qcow2` is given

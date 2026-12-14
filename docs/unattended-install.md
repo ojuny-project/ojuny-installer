@@ -30,6 +30,19 @@ The template is passed through `--override-input ojuny-template`, so a fork URL
 or local path is used directly. No clone or repository modification is needed
 before building. `--template` and `--flake` accept the same value.
 
+Use `--branch` to build from a branch of a git template:
+
+```sh
+nix run github:ojuny-project/ojuny-installer#make-unattended-iso -- \
+  --branch main
+```
+
+For `github:` and `gitlab:` refs the branch is appended to the ref. For `git+`,
+`http`, `https`, `ssh` and `git@` refs it is passed as `ref=<branch>`. An empty
+branch uses the repository default. `--branch` is rejected with a local
+template path. In interactive mode the script lists the branches reported by
+`git ls-remote --heads` for a git URL, but any branch name may be typed.
+
 The variant menu is skipped when one of these flags is given:
 
 ```sh
@@ -52,8 +65,9 @@ The ISO is copied to `./result-unattended/`.
 4. When the home mode is `reformat` or `existing`, the selected home disk or
    partition is prepared and mounted at `/mnt/home`. Reformat destroys the
    selected whole disk and creates one GPT partition. Existing keeps the
-   partition and accepts ext4, btrfs, xfs and f2fs. The primary user directory
-   is normalized to `1000:100` before the flake is copied.
+   partition and accepts ext4, btrfs, xfs and f2fs, or LUKS with a passphrase.
+   LUKS is optional for reformat. The primary user directory is normalized to
+   `1000:100` before the flake is copied.
 5. The flake snapshot is copied to `/mnt/home/<user>/repos/nix-flake`.
    `/etc/ojuny/flake` is the ISO's bundled template source, not the installed
    flake location. The installed location is `ojuny.repoPath`, projected to
@@ -65,7 +79,8 @@ The ISO is copied to `./result-unattended/`.
    system keeps the layout for future redeployments. The user module is the only
    other generated file. The home disk is added to the generated disko layout
    when a home drive is selected.
-8. The copy is initialized as a git repository and committed.
+8. The copy is initialized as a git repository, committed, and moved to
+   `templateBranch` when it is set.
 9. `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` installs the
    system.
 10. `~/.config/nix-settings-gui/config.json` is written and the flake is chowned
@@ -111,10 +126,16 @@ instead of refusing the build.
 - `home.disk`: whole disk for `reformat`.
 - `home.partition`: existing partition for `existing`.
 - `home.filesystem`: `ext4`, `btrfs`, `xfs` or `f2fs` for `reformat`.
+- `home.encrypt`: encrypt a reformatted home drive with LUKS2.
+- `home.passphrase`: LUKS passphrase for a reformatted encrypted home or an
+  existing LUKS home.
 - `confirmSeconds`: countdown before wiping the disk.
 - `finalAction`: `reboot` or `poweroff`.
 - `cloneRelative`: path below the home directory, default `repos/nix-flake`.
 - `stateVersion`: used by the generated configuration.
+- `templateBranch`: branch selected with `--branch`, default empty for the
+  template's default branch. The installed flake's initial git repository is
+  moved to this branch after the first commit.
 
 ## Generic disk and firmware selection
 
@@ -178,7 +199,7 @@ No QEMU run is part of this repository. Test each image on real hardware:
   stored on the live ISO with mode `0600`.
 - The optional home drive is selected at build time. Reformat destroys the
   selected whole disk and creates one GPT partition. Existing keeps the
-  partition and accepts ext4, btrfs, xfs and f2fs. vfat, NTFS and LUKS home
-  partitions are rejected.
+  partition and accepts ext4, btrfs, xfs and f2fs, or LUKS with a passphrase.
+  LUKS is optional for reformat. vfat and NTFS home partitions are rejected.
 - The ISO installs the flake snapshot it was built from.
 - Wi-Fi is not configured by the unattended service. Use a wired connection.
