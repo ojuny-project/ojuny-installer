@@ -31,20 +31,58 @@ Rectangle {
         RadioButton {
             id: bundledButton
             text: qsTr("Use the bundled Ojuny template")
+            spacing: 8
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
             palette.highlightedText: "#2d353b"
             ButtonGroup.group: modeGroup
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: bundledButton.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 9
+                color: "#343f44"
+                border.width: 1
+                border.color: bundledButton.checked ? "#a7c080" : "#475258"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: bundledButton.checked
+                }
+            }
             onCheckedChanged: if (checked) Global.insert("ojuny_template_mode", "bundled")
         }
 
         RadioButton {
             id: customButton
             text: qsTr("Use a custom template repository")
+            spacing: 8
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
             palette.highlightedText: "#2d353b"
             ButtonGroup.group: modeGroup
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: customButton.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 9
+                color: "#343f44"
+                border.width: 1
+                border.color: customButton.checked ? "#a7c080" : "#475258"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: customButton.checked
+                }
+            }
             onCheckedChanged: if (checked) Global.insert("ojuny_template_mode", "custom")
         }
 

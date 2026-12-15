@@ -70,7 +70,10 @@ The ISO is copied to `./result-unattended/`.
    partition is prepared and mounted at `/mnt/home`. Reformat destroys the
    selected whole disk and creates one GPT partition. Existing keeps the
    partition and accepts ext4, btrfs, xfs and f2fs, or LUKS with a passphrase.
-   LUKS is optional for reformat. The primary user directory is normalized to
+   LUKS is optional for reformat. When the root is also LUKS-encrypted, the
+   home LUKS key uses the root passphrase; if an existing LUKS home has a
+   different passphrase, that passphrase opens it and the root passphrase is
+   added as a second key. The primary user directory is normalized to
    `1000:100` before the flake is copied.
 5. The flake snapshot is copied to `/mnt/home/<user>/repos/nix-flake`.
    `/etc/ojuny/flake` is the ISO's bundled template source, not the installed
@@ -131,9 +134,12 @@ instead of refusing the build.
 - `home.disk`: whole disk for `reformat`.
 - `home.partition`: existing partition for `existing`.
 - `home.filesystem`: `ext4`, `btrfs`, `xfs` or `f2fs` for `reformat`.
-- `home.encrypt`: encrypt a reformatted home drive with LUKS2.
+- `home.encrypt`: encrypt a reformatted home drive with LUKS2. When root
+  encryption is enabled, the home drive reuses the root passphrase.
 - `home.passphrase`: LUKS passphrase for a reformatted encrypted home or an
-  existing LUKS home.
+  existing LUKS home. It may be empty when root encryption is enabled; the root
+  passphrase is then used for a new home, or added as a second key to an
+  existing LUKS home that opened with a different passphrase.
 - `confirmSeconds`: countdown before wiping the disk.
 - `finalAction`: `reboot` or `poweroff`.
 - `cloneRelative`: path below the home directory, default `repos/nix-flake`.
@@ -210,6 +216,8 @@ No QEMU run is part of this repository. Test each image on real hardware:
 - The optional home drive is selected at build time. Reformat destroys the
   selected whole disk and creates one GPT partition. Existing keeps the
   partition and accepts ext4, btrfs, xfs and f2fs, or LUKS with a passphrase.
-  LUKS is optional for reformat. vfat and NTFS home partitions are rejected.
+  LUKS is optional for reformat. When the root is LUKS-encrypted, `/home` uses
+  the same passphrase so one key unlocks both. vfat and NTFS home partitions
+  are rejected.
 - The ISO installs the flake snapshot it was built from.
 - Wi-Fi is not configured by the unattended service. Use a wired connection.

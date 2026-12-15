@@ -18,9 +18,14 @@ class FakeRun:
         self.parent = parent
         self.blkid_types = blkid_types or {}
         self.commands = []
+        self.inputs = []
+        self.on_run = None
 
     def __call__(self, command, input_text=None):
         self.commands.append(command)
+        self.inputs.append(input_text)
+        if self.on_run is not None:
+            self.on_run(command, input_text)
         if command[0] == "lsblk":
             if command[1] == "-nd":
                 return self.kind + "\n"
@@ -147,6 +152,35 @@ class HomeLayoutTest(unittest.TestCase):
         self.assertEqual(result["mount_device"], "/dev/mapper/crypthome")
 
     @mock.patch.object(home_layout, "wait_for_device")
+    def test_prepare_reformat_with_luks_uses_root_passphrase(self, _wait):
+        run = FakeRun()
+        with tempfile.TemporaryDirectory() as root:
+            result = home_layout.prepare(
+                {"mode": "reformat", "disk": "/dev/null", "filesystem": "ext4"},
+                root,
+                run,
+                "user",
+                encrypt=True,
+                passphrase="otherpass",
+                root_passphrase="rootsecret",
+            )
+        commands = [" ".join(command) for command in run.commands]
+        luks_format = next(
+            index
+            for index, item in enumerate(commands)
+            if item.startswith("cryptsetup luksFormat")
+        )
+        luks_open = next(
+            index
+            for index, item in enumerate(commands)
+            if item.startswith("cryptsetup open")
+        )
+        self.assertEqual(run.inputs[luks_format], "rootsecret")
+        self.assertEqual(run.inputs[luks_open], "rootsecret")
+        self.assertEqual(result["key_source"], "root")
+        self.assertFalse(result["root_key_added"])
+
+    @mock.patch.object(home_layout, "wait_for_device")
     def test_prepare_existing_luks(self, _wait):
         run = FakeRun(
             kind="part",
@@ -169,6 +203,108 @@ class HomeLayoutTest(unittest.TestCase):
         self.assertFalse(any(item.startswith("cryptsetup luksFormat") for item in commands))
         self.assertTrue(result["encrypted"])
         self.assertEqual(result["filesystem"], "ext4")
+        self.assertEqual(result["key_source"], "home")
+        self.assertFalse(result["root_key_added"])
+
+    @mock.patch.object(home_layout, "wait_for_device")
+    def test_prepare_existing_luks_uses_root_passphrase_when_empty(self, _wait):
+        for home_passphrase in ("", "rootsecret"):
+            run = FakeRun(
+                kind="part",
+                filesystem="crypto_LUKS",
+                blkid_types={
+                    "/dev/null": "crypto_LUKS",
+                    "/dev/mapper/crypthome": "ext4",
+                },
+            )
+            with tempfile.TemporaryDirectory() as root:
+                result = home_layout.prepare(
+                    {"mode": "existing", "partition": "/dev/null"},
+                    root,
+                    run,
+                    "user",
+                    passphrase=home_passphrase,
+                    root_passphrase="rootsecret",
+                )
+            self.assertFalse(
+                any(command[1] == "luksAddKey" for command in run.commands if len(command) > 1)
+            )
+            open_index = next(
+                index
+                for index, command in enumerate(run.commands)
+                if command[:2] == ["cryptsetup", "open"]
+            )
+            self.assertEqual(run.inputs[open_index], "rootsecret")
+            self.assertEqual(result["key_source"], "root")
+            self.assertFalse(result["root_key_added"])
+
+    @mock.patch.object(home_layout, "wait_for_device")
+    def test_prepare_existing_luks_adds_root_key_when_passphrases_differ(self, _wait):
+        observed = {}
+
+        def inspect(command, _input_text):
+            if command[:2] == ["cryptsetup", "luksAddKey"]:
+                key_path = command[-1]
+                observed["path"] = key_path
+                observed["exists"] = os.path.exists(key_path)
+                observed["mode"] = os.stat(key_path).st_mode & 0o777
+                with open(key_path, encoding="utf-8") as handle:
+                    observed["content"] = handle.read()
+
+        run = FakeRun(
+            kind="part",
+            filesystem="crypto_LUKS",
+            blkid_types={
+                "/dev/null": "crypto_LUKS",
+                "/dev/mapper/crypthome": "ext4",
+            },
+        )
+        run.on_run = inspect
+        with tempfile.TemporaryDirectory() as root:
+            result = home_layout.prepare(
+                {"mode": "existing", "partition": "/dev/null"},
+                root,
+                run,
+                "user",
+                passphrase="homepass",
+                root_passphrase="rootsecret",
+            )
+        add_key_index = next(
+            index
+            for index, command in enumerate(run.commands)
+            if command[:2] == ["cryptsetup", "luksAddKey"]
+        )
+        self.assertEqual(run.commands[add_key_index][0:6], [
+            "cryptsetup",
+            "luksAddKey",
+            "--batch-mode",
+            "--key-file",
+            "-",
+            "/dev/null",
+        ])
+        open_index = next(
+            index
+            for index, command in enumerate(run.commands)
+            if command[:2] == ["cryptsetup", "open"]
+        )
+        self.assertEqual(run.inputs[open_index], "homepass")
+        self.assertEqual(run.inputs[add_key_index], "homepass")
+        self.assertTrue(observed.get("exists"))
+        self.assertEqual(observed.get("mode"), 0o600)
+        self.assertEqual(observed.get("content"), "rootsecret")
+        self.assertFalse(os.path.exists(observed["path"]))
+        mount_index = next(
+            index
+            for index, command in enumerate(run.commands)
+            if command[:2] == ["mount", "-t"]
+        )
+        self.assertGreater(mount_index, add_key_index)
+        self.assertEqual(
+            run.commands[mount_index],
+            ["mount", "-t", "ext4", "/dev/mapper/crypthome", os.path.join(root, "home")],
+        )
+        self.assertEqual(result["key_source"], "home")
+        self.assertTrue(result["root_key_added"])
 
     def test_luks_requires_a_passphrase(self):
         with self.assertRaises(home_layout.HomeLayoutError):
@@ -182,6 +318,23 @@ class HomeLayoutTest(unittest.TestCase):
                 {"mode": "existing", "partition": "/dev/null"},
                 FakeRun(kind="part", filesystem="crypto_LUKS"),
             )
+        self.assertEqual(
+            home_layout.validate(
+                {"mode": "reformat", "disk": "/dev/null", "filesystem": "ext4"},
+                FakeRun(),
+                encrypt=True,
+                root_passphrase="rootsecret",
+            ),
+            "reformat",
+        )
+        self.assertEqual(
+            home_layout.validate(
+                {"mode": "existing", "partition": "/dev/null"},
+                FakeRun(kind="part", filesystem="crypto_LUKS"),
+                root_passphrase="rootsecret",
+            ),
+            "existing",
+        )
 
     def test_unmount_closes_luks_mapper(self):
         run = FakeRun()

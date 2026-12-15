@@ -466,6 +466,13 @@ def home_selection():
     }
 
 
+def root_luks_passphrase(partitions):
+    for part in partitions:
+        if part.get("mountPoint") == "/" and part.get("fsName") in ("luks", "luks2"):
+            return part.get("luksPassphrase") or ""
+    return ""
+
+
 def home_runner(command, input_text=None):
     command = list(command)
     command[0] = cmd(command[0])
@@ -501,7 +508,15 @@ def prepare_home(root, username, partitions):
         root_disk=root_disk,
         encrypt=selection["encrypt"],
         passphrase=selection["passphrase"],
+        root_passphrase=root_luks_passphrase(partitions),
     )
+    if mount and mount.get("encrypted"):
+        append_log(
+            "home key source: {}{}".format(
+                mount.get("key_source", "none"),
+                " (root key added)" if mount.get("root_key_added") else "",
+            )
+        )
     home_layout.normalize_home(root, username, home_runner)
     return mount
 

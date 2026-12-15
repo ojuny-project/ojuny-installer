@@ -74,7 +74,8 @@ Options:
   --home-filesystem FS  ext4, btrfs, xfs or f2fs for home-mode reformat (default: ext4)
   --home-encrypt        Encrypt a reformatted home drive with LUKS2
   --home-passphrase PASS
-                        LUKS passphrase for the home drive or an existing LUKS home
+                        LUKS passphrase for the home drive or an existing LUKS home;
+                        empty reuses the root passphrase when root is encrypted
   --encrypt             Enable LUKS2 root encryption
   --encryption-passphrase PASS
                         LUKS passphrase (prompted when --encrypt is used)
@@ -420,19 +421,11 @@ EOF
     done
     read -r -p "Encrypt the home drive with LUKS2? [y/N]: " answer
     case "$answer" in
-      [yY]*)
-        home_encrypt=1
-        read -r -s -p "Home LUKS passphrase: " home_passphrase
-        echo
-        ;;
-      *)
-        home_encrypt=0
-        ;;
+      [yY]*) home_encrypt=1 ;;
+      *) home_encrypt=0 ;;
     esac
   elif [ "$home_mode" = "existing" ]; then
     read -r -p "Existing home partition: " home_partition
-    read -r -s -p "Home LUKS passphrase (empty for a plain filesystem): " home_passphrase
-    echo
   fi
 
   read -r -p "Swap size, 0 to disable [0]: " answer
@@ -446,6 +439,21 @@ EOF
   if [ "$encryption_enable" -eq 1 ]; then
     read -r -s -p "LUKS passphrase: " encryption_passphrase
     echo
+  fi
+
+  if [ "$home_mode" = "reformat" ] && [ "$home_encrypt" -eq 1 ]; then
+    if [ "$encryption_enable" -eq 0 ]; then
+      read -r -s -p "Home LUKS passphrase: " home_passphrase
+      echo
+    fi
+  elif [ "$home_mode" = "existing" ]; then
+    if [ "$encryption_enable" -eq 1 ]; then
+      read -r -s -p "Existing home LUKS passphrase (empty reuses the root passphrase): " home_passphrase
+      echo
+    else
+      read -r -s -p "Home LUKS passphrase (empty for a plain filesystem): " home_passphrase
+      echo
+    fi
   fi
 
   read -r -s -p "Password (empty locks the account): " password
@@ -607,8 +615,8 @@ if [ "$home_mode" = "existing" ]; then
   esac
 fi
 
-if [ "$home_encrypt" -eq 1 ] && [ -z "$home_passphrase" ]; then
-  echo "make-unattended-iso: home encryption requires a passphrase" >&2
+if [ "$home_encrypt" -eq 1 ] && [ -z "$home_passphrase" ] && [ "$encryption_enable" -ne 1 ]; then
+  echo "make-unattended-iso: home encryption requires a passphrase unless root encryption reuses its passphrase" >&2
   exit 2
 fi
 

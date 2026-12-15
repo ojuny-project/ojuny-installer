@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 
 PARSER = argparse.ArgumentParser()
 PARSER.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parents[1]))
@@ -50,7 +51,74 @@ def generate(home):
         return text
 
 
+def check_prepare_home_root_key():
+    calls = {}
+
+    def fake_prepare(selection, target, runner, username, **kwargs):
+        calls.update(kwargs)
+        return {
+            "encrypted": True,
+            "key_source": kwargs.get("root_passphrase") and "root" or "home",
+            "root_key_added": False,
+            "mountpoint": "/mnt/home",
+        }
+
+    with mock.patch.object(MODULE.home_layout, "prepare", side_effect=fake_prepare), \
+            mock.patch.object(MODULE.home_layout, "normalize_home"), \
+            mock.patch.object(MODULE, "live_medium_disks", return_value=[]):
+        MODULE.prepare_home(
+            {
+                "home": {
+                    "mode": "reformat",
+                    "disk": "/dev/vdb",
+                    "filesystem": "ext4",
+                    "encrypt": True,
+                    "passphrase": None,
+                },
+                "encryption": {"enable": True, "passphrase": "rootsecret"},
+            },
+            "/dev/vda",
+            "user",
+        )
+    if calls.get("root_passphrase") != "rootsecret":
+        print("FAIL: encrypted root passphrase is not passed to the home layout")
+        return 1
+    if calls.get("passphrase") != "":
+        print("FAIL: empty home passphrase is not preserved")
+        return 1
+
+    calls.clear()
+    with mock.patch.object(MODULE.home_layout, "prepare", side_effect=fake_prepare), \
+            mock.patch.object(MODULE.home_layout, "normalize_home"), \
+            mock.patch.object(MODULE, "live_medium_disks", return_value=[]):
+        MODULE.prepare_home(
+            {
+                "home": {
+                    "mode": "reformat",
+                    "disk": "/dev/vdb",
+                    "filesystem": "ext4",
+                    "encrypt": True,
+                    "passphrase": "homepass",
+                },
+                "encryption": {"enable": False, "passphrase": "unused"},
+            },
+            "/dev/vda",
+            "user",
+        )
+    if calls.get("root_passphrase") != "":
+        print("FAIL: root passphrase is passed with root encryption disabled")
+        return 1
+    if calls.get("passphrase") != "homepass":
+        print("FAIL: plain-root home passphrase is not passed")
+        return 1
+    return 0
+
+
 def main():
+    result = check_prepare_home_root_key()
+    if result:
+        return result
+
     reformat = generate(
         {
             "mode": "reformat",

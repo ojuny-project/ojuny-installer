@@ -224,8 +224,11 @@ in
       message = "unattended.home.filesystem must be ext4, btrfs, xfs or f2fs";
     }
     {
-      assertion = !(settings.home.encrypt or false) || (settings.home.passphrase or null) != null;
-      message = "unattended.home.passphrase is required when home.encrypt is enabled";
+      assertion =
+        !(settings.home.encrypt or false)
+        || encryptionEnabled
+        || (settings.home.passphrase or null) != null;
+      message = "unattended.home.passphrase is required when home.encrypt is enabled and root encryption is disabled";
     }
   ];
 }

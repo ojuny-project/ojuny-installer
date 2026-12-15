@@ -138,9 +138,12 @@ ships one.
   reformat mode destroys the selected drive. The existing mode keeps the
   partition and accepts ext4, btrfs, xfs and f2fs. LUKS is optional for a
   reformatted home drive and supported for an existing LUKS home with its
-  passphrase; the boot passphrase is prompted by initrd. vfat and NTFS home
-  partitions are rejected. The installer renames the single existing user
-  directory to the primary account and sets its ownership to `1000:100`.
+  passphrase. When the root is also LUKS-encrypted, `/home` uses the same root
+  passphrase so one key unlocks both; an existing LUKS home with a different
+  passphrase gets the root passphrase added as a second key. The boot
+  passphrase is prompted by initrd. vfat and NTFS home partitions are rejected.
+  The installer renames the single existing user directory to the primary
+  account and sets its ownership to `1000:100`.
 - Windows must be installed first; Windows recreates the ESP and removes a
   Linux bootloader installed before it. The 200 MiB Windows ESP is not resized.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves

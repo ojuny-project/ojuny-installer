@@ -413,6 +413,10 @@ def prepare_home(settings, disk, username):
     mode = home_layout.normalize_mode(selection.get("mode"))
     if mode == home_layout.MODE_NONE:
         return None
+    encryption = settings.get("encryption") or {}
+    root_passphrase = (
+        (encryption.get("passphrase") or "") if encryption.get("enable") else ""
+    )
     append_log(
         "home layout: {}".format(
             home_layout.describe(selection, encrypt=bool(selection.get("encrypt")))
@@ -427,7 +431,15 @@ def prepare_home(settings, disk, username):
         live_disks=live_medium_disks(),
         encrypt=bool(selection.get("encrypt")),
         passphrase=selection.get("passphrase") or "",
+        root_passphrase=root_passphrase,
     )
+    if mount and mount.get("encrypted"):
+        append_log(
+            "home key source: {}{}".format(
+                mount.get("key_source", "none"),
+                " (root key added)" if mount.get("root_key_added") else "",
+            )
+        )
     home_layout.normalize_home(MOUNT, username, run_output)
     return mount
 
@@ -985,11 +997,11 @@ def write_hardware(root, settings, home=None):
             )
         )
     bios_boot_partition = (
-        """            boot = {{
+        """            boot = {
               size = "1M";
               type = "EF02";
               priority = 1;
-            }};
+            };
 """
         if system == "x86_64-linux"
         else ""

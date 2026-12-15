@@ -7,6 +7,7 @@ through the ``run`` callback supplied by the caller.
 
 import os
 import re
+import tempfile
 import time
 
 MODE_NONE = "none"
@@ -87,6 +88,32 @@ def blkid(device, run, field):
         return ""
 
 
+def luks_add_key(device, existing_passphrase, new_passphrase, run):
+    descriptor, key_path = tempfile.mkstemp(prefix="ojuny-home-key-")
+    try:
+        os.close(descriptor)
+        os.chmod(key_path, 0o600)
+        with open(key_path, "w", encoding="utf-8") as handle:
+            handle.write(new_passphrase)
+        run(
+            [
+                "cryptsetup",
+                "luksAddKey",
+                "--batch-mode",
+                "--key-file",
+                "-",
+                device,
+                key_path,
+            ],
+            input_text=existing_passphrase,
+        )
+    finally:
+        try:
+            os.unlink(key_path)
+        except OSError:
+            pass
+
+
 def is_whole_disk(device, run):
     try:
         return run(["lsblk", "-nd", "-o", "TYPE", device]).strip() == "disk"
@@ -128,11 +155,21 @@ def disk_has_mounted_partition(disk, run):
     return False
 
 
-def validate(selection, run, root_disk=None, live_disks=(), encrypt=False, passphrase=None):
+def validate(
+    selection,
+    run,
+    root_disk=None,
+    live_disks=(),
+    encrypt=False,
+    passphrase=None,
+    root_passphrase=None,
+):
     mode = normalize_mode(selection.get("mode"))
     if mode == MODE_NONE:
         return mode
 
+    root_secret = root_passphrase or ""
+    home_secret = passphrase or ""
     live = {os.path.realpath(path) for path in live_disks if path}
     root = os.path.realpath(root_disk) if root_disk else None
 
@@ -154,7 +191,7 @@ def validate(selection, run, root_disk=None, live_disks=(), encrypt=False, passp
         if disk_has_mounted_partition(real, run):
             raise HomeLayoutError("refusing to use a mounted device as /home")
         normalize_filesystem(selection.get("filesystem"))
-        if encrypt and not passphrase:
+        if encrypt and not root_secret and not home_secret:
             raise HomeLayoutError("an encryption passphrase is required for /home")
         return mode
 
@@ -175,7 +212,7 @@ def validate(selection, run, root_disk=None, live_disks=(), encrypt=False, passp
     if partition_type(real, run) == ESP_PARTTYPE:
         raise HomeLayoutError("refusing to use the EFI system partition as /home")
     filesystem = blkid(real, run, "TYPE").lower()
-    if filesystem == LUKS_FILESYSTEM and not passphrase:
+    if filesystem == LUKS_FILESYSTEM and not root_secret and not home_secret:
         raise HomeLayoutError("a passphrase is required for the LUKS /home partition")
     if filesystem not in FILESYSTEMS and filesystem != LUKS_FILESYSTEM:
         raise HomeLayoutError(
@@ -205,6 +242,7 @@ def prepare(
     live_disks=(),
     encrypt=False,
     passphrase=None,
+    root_passphrase=None,
 ):
     mode = validate(
         selection,
@@ -213,6 +251,7 @@ def prepare(
         live_disks=live_disks,
         encrypt=encrypt,
         passphrase=passphrase,
+        root_passphrase=root_passphrase,
     )
     if mode == MODE_NONE:
         return None
@@ -227,6 +266,10 @@ def prepare(
     encrypted = False
     mapper = None
     parent_uuid = None
+    key_source = "none"
+    root_key_added = False
+    root_secret = root_passphrase or ""
+    home_secret = passphrase or ""
 
     if mode == MODE_REFORMAT:
         disk = os.path.realpath(selection["disk"])
@@ -238,6 +281,8 @@ def prepare(
         run(["udevadm", "settle"])
         wait_for_device(partition)
         if encrypt:
+            passphrase_to_use = root_secret or home_secret
+            key_source = "root" if root_secret else "home"
             run(
                 [
                     "cryptsetup",
@@ -249,11 +294,11 @@ def prepare(
                     "-",
                     partition,
                 ],
-                input_text=passphrase,
+                input_text=passphrase_to_use,
             )
             run(
                 ["cryptsetup", "open", "--key-file", "-", partition, HOME_MAPPER],
-                input_text=passphrase,
+                input_text=passphrase_to_use,
             )
             wait_for_device("/dev/mapper/" + HOME_MAPPER)
             encrypted = True
@@ -275,9 +320,20 @@ def prepare(
         partition = os.path.realpath(selection["partition"])
         filesystem = blkid(partition, run, "TYPE").lower()
         if filesystem == LUKS_FILESYSTEM:
+            if root_secret:
+                if home_secret and home_secret != root_secret:
+                    open_passphrase = home_secret
+                    key_source = "home"
+                    root_key_added = True
+                else:
+                    open_passphrase = home_secret or root_secret
+                    key_source = "root"
+            else:
+                open_passphrase = home_secret
+                key_source = "home"
             run(
                 ["cryptsetup", "open", "--key-file", "-", partition, HOME_MAPPER],
-                input_text=passphrase,
+                input_text=open_passphrase,
             )
             wait_for_device("/dev/mapper/" + HOME_MAPPER)
             encrypted = True
@@ -290,6 +346,12 @@ def prepare(
                 raise HomeLayoutError(
                     "existing LUKS /home must contain {}".format(", ".join(FILESYSTEMS))
                 )
+            if root_key_added:
+                try:
+                    luks_add_key(partition, open_passphrase, root_secret, run)
+                except Exception:
+                    run(["cryptsetup", "close", HOME_MAPPER])
+                    raise
         else:
             if filesystem not in FILESYSTEMS:
                 raise HomeLayoutError(
@@ -317,6 +379,8 @@ def prepare(
         "encrypted": encrypted,
         "mapper": mapper,
         "parent_uuid": parent_uuid,
+        "key_source": key_source,
+        "root_key_added": root_key_added,
         "mountpoint": home,
     }
 

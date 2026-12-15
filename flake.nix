@@ -58,6 +58,9 @@
             specialArgs = { inherit inputs; };
             modules = [
               inputs.ojuny-template.modules.nixos.host-imports
+              ({ lib, ... }: {
+                nixpkgs.hostPlatform = lib.mkForce system;
+              })
             ];
           };
 
@@ -67,6 +70,7 @@
             modules = [
               inputs.ojuny-template.modules.nixos.host-imports
               ({ lib, pkgs, ... }: {
+                nixpkgs.hostPlatform = lib.mkForce system;
                 boot.kernelPackages = lib.mkForce pkgs.linuxPackages_latest;
               })
             ];

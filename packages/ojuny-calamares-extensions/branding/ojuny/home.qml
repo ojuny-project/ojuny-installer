@@ -145,7 +145,7 @@ Rectangle {
             Layout.fillWidth: true
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
-            text: qsTr("LUKS is optional for a reformatted home drive. An existing LUKS partition asks for its passphrase and is opened for the install. The boot passphrase is prompted by initrd. vfat and NTFS home partitions are rejected.")
+            text: qsTr("LUKS is optional for a reformatted home drive. An existing LUKS partition asks for its passphrase and is opened for the install. When the root is also LUKS-encrypted, /home reuses the root passphrase so one key unlocks both. vfat and NTFS home partitions are rejected.")
         }
 
         Text {
@@ -160,8 +160,29 @@ Rectangle {
             id: homeEnabled
             text: qsTr("Use a second drive for /home")
             enabled: !reuseHome
+            spacing: 8
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: homeEnabled.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 3
+                color: "#343f44"
+                border.width: 1
+                border.color: homeEnabled.enabled
+                    ? (homeEnabled.checked ? "#a7c080" : "#475258")
+                    : "#3d484d"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 2
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: homeEnabled.checked
+                }
+            }
             onCheckedChanged: updateSelection()
         }
 
@@ -174,10 +195,31 @@ Rectangle {
             text: qsTr("Reformat the selected drive")
             enabled: homeEnabled.checked && !reuseHome
             checked: true
+            spacing: 8
             ButtonGroup.group: modeGroup
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
             palette.highlightedText: "#2d353b"
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: reformatButton.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 9
+                color: "#343f44"
+                border.width: 1
+                border.color: reformatButton.enabled
+                    ? (reformatButton.checked ? "#a7c080" : "#475258")
+                    : "#3d484d"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: reformatButton.checked
+                }
+            }
             onCheckedChanged: updateSelection()
         }
 
@@ -185,10 +227,31 @@ Rectangle {
             id: existingButton
             text: qsTr("Use an existing partition")
             enabled: homeEnabled.checked && !reuseHome
+            spacing: 8
             ButtonGroup.group: modeGroup
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
             palette.highlightedText: "#2d353b"
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: existingButton.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 9
+                color: "#343f44"
+                border.width: 1
+                border.color: existingButton.enabled
+                    ? (existingButton.checked ? "#a7c080" : "#475258")
+                    : "#3d484d"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: existingButton.checked
+                }
+            }
             onCheckedChanged: updateSelection()
         }
 
@@ -206,6 +269,53 @@ Rectangle {
                 id: diskCombo
                 Layout.fillWidth: true
                 model: diskOptions
+                palette.window: "#2d353b"
+                palette.windowText: "#d3c6aa"
+                palette.base: "#343f44"
+                palette.alternateBase: "#343f44"
+                palette.text: "#d3c6aa"
+                palette.button: "#343f44"
+                palette.buttonText: "#d3c6aa"
+                palette.light: "#475258"
+                palette.midlight: "#475258"
+                palette.mid: "#475258"
+                palette.dark: "#d3c6aa"
+                palette.highlight: "#a7c080"
+                palette.highlightedText: "#2d353b"
+                background: Rectangle {
+                    implicitHeight: 30
+                    color: "#343f44"
+                    border.color: "#475258"
+                    radius: 3
+                }
+                contentItem: Text {
+                    leftPadding: 8
+                    rightPadding: 28
+                    text: diskCombo.displayText
+                    font: diskCombo.font
+                    color: diskCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                indicator: Text {
+                    x: diskCombo.width - width - 8
+                    y: diskCombo.topPadding + (diskCombo.availableHeight - height) / 2
+                    text: "\u25be"
+                    color: diskCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    font.pixelSize: 12
+                }
+                delegate: ItemDelegate {
+                    width: diskCombo.width
+                    contentItem: Text {
+                        text: modelData
+                        color: highlighted ? "#2d353b" : "#d3c6aa"
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    background: Rectangle {
+                        color: highlighted ? "#a7c080" : "#343f44"
+                    }
+                }
                 onCurrentIndexChanged: updateSelection()
             }
 
@@ -218,6 +328,53 @@ Rectangle {
                 id: filesystemCombo
                 Layout.fillWidth: true
                 model: ["ext4", "btrfs", "xfs", "f2fs"]
+                palette.window: "#2d353b"
+                palette.windowText: "#d3c6aa"
+                palette.base: "#343f44"
+                palette.alternateBase: "#343f44"
+                palette.text: "#d3c6aa"
+                palette.button: "#343f44"
+                palette.buttonText: "#d3c6aa"
+                palette.light: "#475258"
+                palette.midlight: "#475258"
+                palette.mid: "#475258"
+                palette.dark: "#d3c6aa"
+                palette.highlight: "#a7c080"
+                palette.highlightedText: "#2d353b"
+                background: Rectangle {
+                    implicitHeight: 30
+                    color: "#343f44"
+                    border.color: "#475258"
+                    radius: 3
+                }
+                contentItem: Text {
+                    leftPadding: 8
+                    rightPadding: 28
+                    text: filesystemCombo.displayText
+                    font: filesystemCombo.font
+                    color: filesystemCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                indicator: Text {
+                    x: filesystemCombo.width - width - 8
+                    y: filesystemCombo.topPadding + (filesystemCombo.availableHeight - height) / 2
+                    text: "\u25be"
+                    color: filesystemCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    font.pixelSize: 12
+                }
+                delegate: ItemDelegate {
+                    width: filesystemCombo.width
+                    contentItem: Text {
+                        text: modelData
+                        color: highlighted ? "#2d353b" : "#d3c6aa"
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    background: Rectangle {
+                        color: highlighted ? "#a7c080" : "#343f44"
+                    }
+                }
                 onCurrentTextChanged: updateSelection()
             }
         }
@@ -236,6 +393,53 @@ Rectangle {
                 id: partitionCombo
                 Layout.fillWidth: true
                 model: partitionOptions
+                palette.window: "#2d353b"
+                palette.windowText: "#d3c6aa"
+                palette.base: "#343f44"
+                palette.alternateBase: "#343f44"
+                palette.text: "#d3c6aa"
+                palette.button: "#343f44"
+                palette.buttonText: "#d3c6aa"
+                palette.light: "#475258"
+                palette.midlight: "#475258"
+                palette.mid: "#475258"
+                palette.dark: "#d3c6aa"
+                palette.highlight: "#a7c080"
+                palette.highlightedText: "#2d353b"
+                background: Rectangle {
+                    implicitHeight: 30
+                    color: "#343f44"
+                    border.color: "#475258"
+                    radius: 3
+                }
+                contentItem: Text {
+                    leftPadding: 8
+                    rightPadding: 28
+                    text: partitionCombo.displayText
+                    font: partitionCombo.font
+                    color: partitionCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                indicator: Text {
+                    x: partitionCombo.width - width - 8
+                    y: partitionCombo.topPadding + (partitionCombo.availableHeight - height) / 2
+                    text: "\u25be"
+                    color: partitionCombo.enabled ? "#d3c6aa" : "#7a8478"
+                    font.pixelSize: 12
+                }
+                delegate: ItemDelegate {
+                    width: partitionCombo.width
+                    contentItem: Text {
+                        text: modelData
+                        color: highlighted ? "#2d353b" : "#d3c6aa"
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                    }
+                    background: Rectangle {
+                        color: highlighted ? "#a7c080" : "#343f44"
+                    }
+                }
                 onCurrentIndexChanged: updateSelection()
             }
         }
@@ -245,8 +449,29 @@ Rectangle {
             text: qsTr("Encrypt the home drive with LUKS2")
             visible: homeEnabled.checked && reformatButton.checked && !reuseHome
             enabled: visible
+            spacing: 8
             palette.windowText: "#d3c6aa"
             palette.highlight: "#a7c080"
+            indicator: Rectangle {
+                implicitWidth: 18
+                implicitHeight: 18
+                x: encryptCheckBox.leftPadding
+                y: parent.height / 2 - height / 2
+                radius: 3
+                color: "#343f44"
+                border.width: 1
+                border.color: encryptCheckBox.enabled
+                    ? (encryptCheckBox.checked ? "#a7c080" : "#475258")
+                    : "#3d484d"
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 2
+                    anchors.centerIn: parent
+                    color: "#a7c080"
+                    visible: encryptCheckBox.checked
+                }
+            }
             onCheckedChanged: updateSelection()
         }
 
@@ -266,8 +491,9 @@ Rectangle {
                 id: passphraseField
                 Layout.fillWidth: true
                 color: "#d3c6aa"
+                placeholderTextColor: "#7a8478"
                 echoMode: TextInput.Password
-                placeholderText: qsTr("Required for LUKS /home, optional otherwise")
+                placeholderText: qsTr("Leave empty to reuse the root passphrase; required otherwise")
                 background: Rectangle {
                     color: "#343f44"
                     border.color: "#475258"
