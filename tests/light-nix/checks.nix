@@ -240,6 +240,7 @@ in
           "ci"
           "install-report"
           "make-unattended-iso"
+          "update-preload-frontier"
         ]
         ++ lib.optional (system == "x86_64-linux") "make-persistent-image"
       );

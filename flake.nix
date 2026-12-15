@@ -298,6 +298,35 @@
               }/bin/ci";
             };
 
+            update-preload-frontier = {
+              type = "app";
+              program = "${
+                pkgs.writeShellApplication {
+                  name = "update-preload-frontier";
+                  runtimeInputs = [
+                    pkgs.bash
+                    pkgs.coreutils
+                    pkgs.findutils
+                    pkgs.git
+                    pkgs.nix
+                    pkgs.openssl
+                    pkgs.python3
+                    pkgs.util-linux
+                  ];
+                  excludeShellChecks = [ "SC2016" ];
+                  text = ''
+                    repo="$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || true)"
+                    if [ -z "$repo" ] || [ ! -f "$repo/scripts/offline-preload-frontier.sh" ]; then
+                      echo "update-preload-frontier: run from the ojuny-installer repository" >&2
+                      exit 2
+                    fi
+                    export OJUNY_INSTALLER_REPO="$repo"
+                    ${builtins.readFile ./scripts/offline-preload-frontier.sh}
+                  '';
+                }
+              }/bin/update-preload-frontier";
+            };
+
             install-report = {
               type = "app";
               program = "${install-report}/bin/install-report";
