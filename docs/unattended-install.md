@@ -30,6 +30,8 @@ The template is passed through `--override-input ojuny-template`, so a fork URL
 or local path is used directly. No clone or repository modification is needed
 before building. `--template` and `--flake` accept the same value.
 
+The target system defaults to the host. Pass `--system x86_64-linux` or `--system aarch64-linux` to select the per-system ISO. On an `x86_64-linux` host, build the aarch64 ISO with `--system aarch64-linux`; the build uses QEMU binfmt or a remote aarch64 builder. The interactive menu offers both systems and omits BIOS when the aarch64 system is selected.
+
 Use `--branch` to build from a branch of a git template:
 
 ```sh
@@ -60,8 +62,10 @@ The ISO is copied to `./result-unattended/`.
 1. The live ISO boots to a console and starts `ojuny-unattended-install`.
 2. The service waits for the target disk, checks that it is not mounted, and
    optionally counts down before wiping it.
-3. `disko` creates a GPT layout with a BIOS boot partition, an ESP, an ext4
-   root or a LUKS2-encrypted ext4 root, and an optional swap partition.
+3. `disko` creates a GPT layout with an ESP, an ext4 root or a LUKS2-encrypted
+   ext4 root, and an optional swap partition. On `x86_64-linux` it also creates
+   the 1 MiB BIOS boot partition; the aarch64 layout is EFI-only and has no
+   BIOS boot partition.
 4. When the home mode is `reformat` or `existing`, the selected home disk or
    partition is prepared and mounted at `/mnt/home`. Reformat destroys the
    selected whole disk and creates one GPT partition. Existing keeps the
@@ -115,7 +119,8 @@ instead of refusing the build.
   into the installed flake; `custom` prefers the template's own preparation
   applications, `bundled` uses the ISO helper.
 - `disk`: `auto` or a block device, preferably `/dev/disk/by-id/...`.
-- `firmware`: `auto`, `efi` or `bios`.
+- `firmware`: `auto`, `efi` or `bios`. `bios` is accepted only on
+  `x86_64-linux`; aarch64 builds reject it and use UEFI.
 - `host`, `username`, `fullName`, `hashedPassword`, `sshKeys`.
 - `shell`: empty passes no shell. The template's pre-generate application
   decides the default; `ojuny-template` sets zsh and `ojuny-minimal-template`
@@ -162,7 +167,12 @@ several remain, the installer shows a console menu with the device path, size
 and model, and requires an explicit number. If none remain, it fails to tty1.
 
 Firmware is selected from `/sys/firmware/efi`: systemd-boot on UEFI, GRUB on
-BIOS. The disko layout always creates both the ESP and the BIOS boot partition.
+BIOS. BIOS is only valid on `x86_64-linux`; aarch64 builds and the unattended
+runtime reject `bios`. The disko layout creates the ESP on both systems and
+adds the BIOS boot partition only on `x86_64-linux`. The generated hardware
+module writes `nixpkgs.hostPlatform` from the live installation architecture,
+so the installed flake matches the ISO. The generated installed host block
+does not hardcode a system; the host platform comes from `system-hardware`.
 
 An explicit `/dev/...` value skips the candidate list but is still validated
 against the same rejections before disko runs. disko is invoked with
@@ -192,9 +202,9 @@ No QEMU run is part of this repository. Test each image on real hardware:
 - The online and discovery variants need network access.
 - The offline ISO is a full-system image and is significantly larger.
 - Destructive: the configured disk is wiped without an interactive installer.
-- `x86_64-linux` only.
-- UEFI and BIOS are supported by separate builds. The firmware setting is fixed
-  at ISO build time.
+- Supports `x86_64-linux` and `aarch64-linux`.
+- UEFI is supported on both systems. BIOS is supported only on `x86_64-linux`.
+  The firmware setting is fixed at ISO build time.
 - LUKS2 root encryption is optional through `--encrypt`; the passphrase is
   stored on the live ISO with mode `0600`.
 - The optional home drive is selected at build time. Reformat destroys the

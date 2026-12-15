@@ -6,8 +6,17 @@
 let
   lib = pkgs.lib;
   system = pkgs.stdenv.hostPlatform.system;
+  nameSuffix = lib.optionalString (system != "x86_64-linux") "-${system}";
 
-  cfg = name: self.nixosConfigurations.${name}.config;
+  cfg =
+    name:
+    let
+      suffixed = "${name}-aarch64";
+    in
+    if system != "x86_64-linux" && builtins.hasAttr suffixed self.nixosConfigurations then
+      self.nixosConfigurations.${suffixed}.config
+    else
+      self.nixosConfigurations.${name}.config;
   pkg = name: self.packages.${system}.${name};
 
   lock = builtins.fromJSON (builtins.readFile ../../flake.lock);
@@ -111,11 +120,17 @@ in
       builtins.attrNames self.nixosConfigurations == [
         "ojuny-image-persistent"
         "ojuny-iso"
+        "ojuny-iso-aarch64"
         "ojuny-iso-discovery"
+        "ojuny-iso-discovery-aarch64"
         "ojuny-iso-offline"
+        "ojuny-iso-offline-aarch64"
         "ojuny-unattended"
+        "ojuny-unattended-aarch64"
         "ojuny-unattended-discovery"
+        "ojuny-unattended-discovery-aarch64"
         "ojuny-unattended-offline"
+        "ojuny-unattended-offline-aarch64"
       ];
     pass "flake-2-1";
 
@@ -129,6 +144,12 @@ in
       "ojuny-iso-offline"
       "ojuny-image-persistent"
       "ojuny-unattended-offline"
+      "ojuny-iso-aarch64"
+      "ojuny-iso-discovery-aarch64"
+      "ojuny-unattended-aarch64"
+      "ojuny-unattended-discovery-aarch64"
+      "ojuny-iso-offline-aarch64"
+      "ojuny-unattended-offline-aarch64"
     ];
     pass "flake-2-2";
 
@@ -156,18 +177,20 @@ in
   # INVENTORY: flake.3.1
   light-nix-flake-3-1 =
     assert
-      builtins.attrNames self.packages.${system} == [
-        "calamares-ojuny"
-        "install-report"
-        "ojuny-calamares-extensions"
-        "ojuny-image-persistent"
-        "ojuny-iso"
-        "ojuny-iso-discovery"
-        "ojuny-iso-offline"
-        "unattended-iso"
-        "unattended-iso-discovery"
-        "unattended-iso-offline"
-      ];
+      builtins.attrNames self.packages.${system} == lib.sort (a: b: a < b) (
+        [
+          "calamares-ojuny"
+          "install-report"
+          "ojuny-calamares-extensions"
+          "ojuny-iso"
+          "ojuny-iso-discovery"
+          "ojuny-iso-offline"
+          "unattended-iso"
+          "unattended-iso-discovery"
+          "unattended-iso-offline"
+        ]
+        ++ lib.optional (system == "x86_64-linux") "ojuny-image-persistent"
+      );
     pass "flake-3-1";
 
   # INVENTORY: flake.3.3
@@ -182,9 +205,17 @@ in
 
   # INVENTORY: flake.3.4
   light-nix-flake-3-4 =
-    assert
-      pkg "ojuny-image-persistent" == (cfg "ojuny-image-persistent").system.build.diskoImagesScript;
-    pass "flake-3-4";
+    if system == "x86_64-linux" then
+      (
+        assert
+          pkg "ojuny-image-persistent" == (cfg "ojuny-image-persistent").system.build.diskoImagesScript;
+        pass "flake-3-4"
+      )
+    else
+      (
+        assert !(builtins.hasAttr "ojuny-image-persistent" self.packages.${system});
+        pass "flake-3-4"
+      );
 
   # INVENTORY: flake.3.5
   light-nix-flake-3-5 =
@@ -194,18 +225,24 @@ in
 
   # INVENTORY: flake.3.6
   light-nix-flake-3-6 =
-    assert builtins.attrNames self.packages == [ "x86_64-linux" ];
+    assert
+      builtins.attrNames self.packages == [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
     pass "flake-3-6";
 
   # INVENTORY: flake.4.1
   light-nix-flake-4-1 =
     assert
-      builtins.attrNames self.apps.${system} == [
-        "ci"
-        "install-report"
-        "make-persistent-image"
-        "make-unattended-iso"
-      ];
+      builtins.attrNames self.apps.${system} == lib.sort (a: b: a < b) (
+        [
+          "ci"
+          "install-report"
+          "make-unattended-iso"
+        ]
+        ++ lib.optional (system == "x86_64-linux") "make-persistent-image"
+      );
     pass "flake-4-1";
 
   # INVENTORY: flake.4.2
@@ -294,6 +331,7 @@ in
         "offline-install-closure"
         "ojuny-progress"
         "unattended"
+        "unattended-home"
       ];
       base = lib.filter (
         name:
@@ -310,7 +348,11 @@ in
 
   # INVENTORY: flake.6.5
   light-nix-flake-6-5 =
-    assert builtins.attrNames self.checks == [ "x86_64-linux" ];
+    assert
+      builtins.attrNames self.checks == [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
     pass "flake-6-5";
 
   # INVENTORY: flake.7.2
@@ -392,7 +434,8 @@ in
   light-nix-iso-1-1 =
     assert (cfg "ojuny-iso").isoImage.edition == "installer";
     assert (cfg "ojuny-iso").isoImage.volumeID == "OJUNY_INSTALLER";
-    assert (cfg "ojuny-iso").image.baseName == "ojuny-installer";
+    assert (cfg "ojuny-iso").image.baseName == "ojuny-installer${nameSuffix}";
+    assert lib.hasInfix nameSuffix (cfg "ojuny-iso").image.fileName;
     pass "iso-1-1";
 
   # INVENTORY: iso.1.2
@@ -480,7 +523,7 @@ in
   light-nix-iso-2-2 =
     assert (cfg "ojuny-iso-discovery").isoImage.edition == "installer-discovery";
     assert (cfg "ojuny-iso-discovery").isoImage.volumeID == "OJUNY_DISCOVERY";
-    assert (cfg "ojuny-iso-discovery").image.baseName == "ojuny-discovery";
+    assert (cfg "ojuny-iso-discovery").image.baseName == "ojuny-discovery${nameSuffix}";
     pass "iso-2-2";
 
   # INVENTORY: iso.2.3
@@ -541,8 +584,8 @@ in
   # INVENTORY: iso.3.2
   light-nix-iso-3-2 =
     assert (cfg "ojuny-unattended").isoImage.edition == "unattended";
-    assert (cfg "ojuny-unattended").image.baseName == "ojuny-unattended";
-    assert (cfg "ojuny-unattended").isoImage.makeBiosBootable == true;
+    assert (cfg "ojuny-unattended").image.baseName == "ojuny-unattended${nameSuffix}";
+    assert (cfg "ojuny-unattended").isoImage.makeBiosBootable == (system == "x86_64-linux");
     pass "iso-3-2";
 
   # INVENTORY: iso.3.3
@@ -586,7 +629,8 @@ in
   light-nix-iso-4-3 =
     assert (cfg "ojuny-unattended-discovery").isoImage.edition == "unattended-discovery";
     assert (cfg "ojuny-unattended-discovery").isoImage.volumeID == "OJUNY_UNATTENDED_DISCOVERY";
-    assert (cfg "ojuny-unattended-discovery").image.baseName == "ojuny-unattended-discovery";
+    assert
+      (cfg "ojuny-unattended-discovery").image.baseName == "ojuny-unattended-discovery${nameSuffix}";
     pass "iso-4-3";
 
   # INVENTORY: iso.4.4
@@ -599,7 +643,7 @@ in
     assert config.documentation.man.enable == false;
     assert config.documentation.doc.enable == false;
     assert config.documentation.nixos.enable == false;
-    assert config.isoImage.makeBiosBootable == true;
+    assert config.isoImage.makeBiosBootable == (system == "x86_64-linux");
     assert lib.elem "network-online.target" unit.wants;
     assert lib.elem "network-online.target" unit.after;
     pass "iso-4-4";
@@ -627,7 +671,7 @@ in
   light-nix-iso-5-2 =
     assert (cfg "ojuny-iso-offline").isoImage.edition == "installer-offline";
     assert (cfg "ojuny-iso-offline").isoImage.volumeID == "OJUNY_OFFLINE";
-    assert (cfg "ojuny-iso-offline").image.baseName == "ojuny-offline";
+    assert (cfg "ojuny-iso-offline").image.baseName == "ojuny-offline${nameSuffix}";
     pass "iso-5-2";
 
   # INVENTORY: iso.5.3
@@ -637,13 +681,21 @@ in
 
   # INVENTORY: iso.5.4
   light-nix-iso-5-4 =
-    assert allNames [
-      "stdenv"
-      "microcode-intel"
-      "amd-ucode"
-      "base16-schemes"
-    ] (cfg "ojuny-iso-offline").isoImage.storeContents;
-    assert anyName "nixos-system" (cfg "ojuny-iso-offline").isoImage.storeContents;
+    let
+      contents = (cfg "ojuny-iso-offline").isoImage.storeContents;
+    in
+    assert allNames (
+      [
+        "stdenv"
+        "base16-schemes"
+      ]
+      ++ lib.optionals (system == "x86_64-linux") [
+        "microcode-intel"
+        "amd-ucode"
+      ]
+    ) contents;
+    assert anyName "nixos-system" contents;
+    assert (system == "x86_64-linux") || !(anyName "microcode" contents);
     pass "iso-5-4";
 
   # INVENTORY: iso.5.5
@@ -651,7 +703,7 @@ in
     let
       lines = nonEmptyLines (cfg "ojuny-iso-offline").environment.etc."ojuny/target-toplevels".text;
     in
-    assert lib.length lines == 5;
+    assert lib.length lines == (if system == "x86_64-linux" then 5 else 3);
     assert lib.all (line: lib.hasPrefix "/nix/store/" line) lines;
     pass "iso-5-5";
 
@@ -676,8 +728,8 @@ in
   light-nix-iso-6-2 =
     assert (cfg "ojuny-unattended-offline").isoImage.edition == "unattended-offline";
     assert (cfg "ojuny-unattended-offline").isoImage.volumeID == "OJUNY_UNATTENDED";
-    assert (cfg "ojuny-unattended-offline").image.baseName == "ojuny-unattended-offline";
-    assert (cfg "ojuny-unattended-offline").isoImage.makeBiosBootable == true;
+    assert (cfg "ojuny-unattended-offline").image.baseName == "ojuny-unattended-offline${nameSuffix}";
+    assert (cfg "ojuny-unattended-offline").isoImage.makeBiosBootable == (system == "x86_64-linux");
     pass "iso-6-2";
 
   # INVENTORY: iso.6.3
@@ -687,22 +739,30 @@ in
         nonEmptyLines
           (cfg "ojuny-unattended-offline").environment.etc."ojuny/target-toplevels".text;
     in
-    assert lib.length lines == 6;
+    assert lib.length lines == (if system == "x86_64-linux" then 6 else 4);
     assert lib.all (line: lib.hasPrefix "/nix/store/" line) lines;
     pass "iso-6-3";
 
   # INVENTORY: iso.6.4
   light-nix-iso-6-4 =
-    assert allNames [
-      "stdenv"
-      "microcode-intel"
-      "amd-ucode"
-      "base16-schemes"
-      "grub"
-      "efibootmgr"
-      "fish"
-      "locales"
-    ] (cfg "ojuny-unattended-offline").isoImage.storeContents;
+    let
+      contents = (cfg "ojuny-unattended-offline").isoImage.storeContents;
+    in
+    assert allNames (
+      [
+        "stdenv"
+        "base16-schemes"
+        "efibootmgr"
+        "fish"
+        "locales"
+      ]
+      ++ lib.optionals (system == "x86_64-linux") [
+        "microcode-intel"
+        "amd-ucode"
+        "grub"
+      ]
+    ) contents;
+    assert (system == "x86_64-linux") || !(anyName "microcode" contents);
     pass "iso-6-4";
 
   # INVENTORY: iso.6.5
@@ -1055,13 +1115,13 @@ in
     let
       diskText = (cfg "ojuny-unattended").environment.etc."ojuny/disk-config.nix".text;
     in
-    assert lib.hasInfix ''type = "EF02"'' diskText;
-    assert lib.hasInfix ''size = "1M"'' diskText;
     assert lib.hasInfix ''type = "EF00"'' diskText;
     assert lib.hasInfix ''size = "4G"'' diskText;
     assert lib.hasInfix ''mountpoint = "/boot"'' diskText;
     assert lib.hasInfix ''"umask=0077"'' diskText;
     assert lib.hasInfix ''size = "100%"'' diskText;
+    assert (system == "x86_64-linux") == (lib.hasInfix ''type = "EF02"'' diskText);
+    assert (system != "x86_64-linux") || (lib.hasInfix ''size = "1M"'' diskText);
     pass "unattended-4-1";
 
   # INVENTORY: unattended.4.2
@@ -1177,7 +1237,7 @@ in
       diskText = (cfg "ojuny-unattended").environment.etc."ojuny/disk-config.nix".text;
     in
     assert lib.hasInfix "EF00" diskText;
-    assert lib.hasInfix "EF02" diskText;
+    assert (system == "x86_64-linux") == (lib.hasInfix "EF02" diskText);
     pass "unattended-10-5";
 
   # INVENTORY: offline.1.1
@@ -1269,7 +1329,9 @@ in
 
   # INVENTORY: offline.3.3
   light-nix-offline-3-3 =
-    assert (cfg "ojuny-iso-offline").isoImage.squashfsCompression == "xz -Xbcj x86 -Xdict-size 100%";
+    assert
+      (cfg "ojuny-iso-offline").isoImage.squashfsCompression
+      == (if system == "x86_64-linux" then "xz -Xbcj x86 -Xdict-size 100%" else "xz -Xdict-size 100%");
     pass "offline-3-3";
 
   # INVENTORY: offline.4.1
@@ -1575,4 +1637,116 @@ in
     assert
       self.nixosConfigurations.ojuny-image-persistent.pkgs.stdenv.hostPlatform.system == "x86_64-linux";
     pass "persistent-5-5";
+
+  light-nix-aarch64-configs =
+    let
+      aarch64Names = [
+        "ojuny-iso"
+        "ojuny-iso-discovery"
+        "ojuny-unattended"
+        "ojuny-unattended-discovery"
+        "ojuny-iso-offline"
+        "ojuny-unattended-offline"
+      ];
+      x86BaseNames = {
+        ojuny-iso = "ojuny-installer";
+        ojuny-iso-discovery = "ojuny-discovery";
+        ojuny-unattended = "ojuny-unattended";
+        ojuny-unattended-discovery = "ojuny-unattended-discovery";
+        ojuny-iso-offline = "ojuny-offline";
+        ojuny-unattended-offline = "ojuny-unattended-offline";
+      };
+      cfgAarch64 = name: self.nixosConfigurations."${name}-aarch64".config;
+      aarch64Packages = name: self.nixosConfigurations."${name}-aarch64".pkgs;
+      unattendedDisk = (cfgAarch64 "ojuny-unattended").environment.etc."ojuny/disk-config.nix".text;
+      offlineContents = (cfgAarch64 "ojuny-iso-offline").isoImage.storeContents;
+      unattendedOfflineContents = (cfgAarch64 "ojuny-unattended-offline").isoImage.storeContents;
+    in
+    assert lib.all (
+      name:
+      let
+        config = cfgAarch64 name;
+      in
+      (aarch64Packages name).stdenv.hostPlatform.system == "aarch64-linux"
+      && config.isoImage.makeEfiBootable
+      && !config.isoImage.makeBiosBootable
+      && lib.hasInfix "-aarch64" config.image.baseName
+      && lib.hasInfix "-aarch64" config.image.fileName
+    ) aarch64Names;
+    assert lib.all (
+      name:
+      let
+        config = self.nixosConfigurations.${name}.config;
+      in
+      (self.nixosConfigurations.${name}.pkgs.stdenv.hostPlatform.system == "x86_64-linux")
+      && config.image.baseName == x86BaseNames.${name}
+    ) (builtins.attrNames x86BaseNames);
+    assert lib.hasInfix "EF00" unattendedDisk;
+    assert !(lib.hasInfix "EF02" unattendedDisk);
+    assert !(anyName "microcode" offlineContents);
+    assert !(anyName "microcode" unattendedOfflineContents);
+    assert !(anyName "grub" unattendedOfflineContents);
+    pass "aarch64-configs";
+
+  light-nix-aarch64-packages =
+    let
+      pairs = {
+        ojuny-iso = "ojuny-iso-aarch64";
+        ojuny-iso-discovery = "ojuny-iso-discovery-aarch64";
+        unattended-iso = "ojuny-unattended-aarch64";
+        unattended-iso-discovery = "ojuny-unattended-discovery-aarch64";
+        ojuny-iso-offline = "ojuny-iso-offline-aarch64";
+        unattended-iso-offline = "ojuny-unattended-offline-aarch64";
+      };
+      x86Pairs = {
+        ojuny-iso = "ojuny-iso";
+        ojuny-iso-discovery = "ojuny-iso-discovery";
+        unattended-iso = "ojuny-unattended";
+        unattended-iso-discovery = "ojuny-unattended-discovery";
+        ojuny-iso-offline = "ojuny-iso-offline";
+        unattended-iso-offline = "ojuny-unattended-offline";
+      };
+    in
+    assert lib.all (
+      package:
+      self.packages.aarch64-linux.${package}
+      == self.nixosConfigurations.${pairs.${package}}.config.system.build.isoImage
+    ) (builtins.attrNames pairs);
+    assert lib.all (
+      package:
+      self.packages.x86_64-linux.${package}
+      == self.nixosConfigurations.${x86Pairs.${package}}.config.system.build.isoImage
+    ) (builtins.attrNames x86Pairs);
+    assert !(builtins.hasAttr "ojuny-image-persistent" self.packages.aarch64-linux);
+    assert
+      self.packages.aarch64-linux.ojuny-iso.outPath != self.packages.x86_64-linux.ojuny-iso.outPath;
+    pass "aarch64-packages";
+
+  light-nix-aarch64-hardware =
+    assert has "flake.nix" "\"aarch64-linux\"";
+    assert has "flake.nix" "configsBySystem = lib.genAttrs systems mkConfigs;";
+    assert has "flake.nix" "ojuny-iso-aarch64 = configsBySystem.aarch64-linux.iso;";
+    assert has "nixos/unattended-install.py" "nixpkgs.hostPlatform = lib.mkDefault {host_platform};";
+    assert has "nixos/unattended-install.py" "host_platform=nix_string(system)";
+    assert has "nixos/unattended-install.py" ''install_system() != "x86_64-linux"'';
+    assert has "nixos/unattended-install.py" "BIOS firmware is only supported on x86_64-linux";
+    assert has "nixos/unattended-common.nix"
+      ''settings.firmware != "bios" || pkgs.stdenv.hostPlatform.isx86'';
+    assert has "nixos/unattended-common.nix"
+      "unattended.firmware = bios is only supported on x86_64-linux";
+    assert !(has "nixos/flake_structure.py" ''system = "x86_64-linux"'');
+    assert
+      !(has "packages/ojuny-calamares-extensions/modules/ojuny/flake_structure.py" ''system = "x86_64-linux"'');
+    assert has "packages/ojuny-calamares-extensions/modules/ojuny/main.py" "def normalized_firmware";
+    assert has "packages/ojuny-calamares-extensions/modules/ojuny/main.py"
+      "BIOS firmware is not supported on";
+    assert has "packages/ojuny-calamares-extensions/branding/ojuny/notes-summary.qml"
+      ''Global.value("firmwareType") !== "bios"'';
+    assert has "scripts/make-unattended-iso.sh" "--system SYSTEM";
+    assert has "scripts/make-unattended-iso.sh" "packages.$target_system.$iso_output";
+    assert has "scripts/make-unattended-iso.sh" "firmware bios is only supported on x86_64-linux";
+    assert has "scripts/offline-preload-frontier.sh" "TARGET_SYSTEM";
+    assert has "scripts/offline-preload-frontier.sh" "iso_config=\"ojuny-iso-offline-aarch64\"";
+    assert has "nixos/preload.nix" "preload-paths-\${hostSystem}.txt";
+    pass "aarch64-hardware";
 }

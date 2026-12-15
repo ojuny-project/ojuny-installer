@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from support import CALAMARES, main_module, source
+from support import CALAMARES, absent, main_module, source
 
 CASES = []
 MAIN = "packages/ojuny-calamares-extensions/modules/ojuny/main.py"
@@ -908,4 +908,50 @@ row("calamares.34.6", "the unattended route prepares and records the home drive"
     "prepare_home",
     "disko.devices.disk.home",
     "destroy = false",
+))
+
+# INVENTORY: calamares.35.1
+row("calamares.35.1", "aarch64 selects systemd-boot and rejects BIOS", lambda: _aarch64_firmware())
+
+
+def _aarch64_firmware():
+    module = main_module()
+    module.install_system = lambda: "aarch64-linux"
+    assert module.normalized_firmware("efi") == "efi"
+    assert module.normalized_firmware(None) == "efi"
+    try:
+        module.normalized_firmware("bios")
+    except RuntimeError as error:
+        assert "BIOS firmware is not supported on" in str(error)
+    else:
+        raise AssertionError("BIOS was accepted on aarch64")
+    boot = module.bootloader_module("efi", None, [], False)
+    assert "systemd-boot.enable = true" in boot
+    module.install_system = lambda: "x86_64-linux"
+    assert module.normalized_firmware("bios") == "bios"
+    boot = module.bootloader_module("bios", "/dev/sda", [], False)
+    assert "grub.enable = true" in boot
+
+
+# INVENTORY: calamares.35.2
+row("calamares.35.2", "bootloader notes select systemd-boot unless BIOS", lambda: (
+    config(
+        "branding/ojuny/notes-summary.qml",
+        'Global.value("firmwareType") !== "bios"',
+        "systemd-boot on the EFI system partition",
+        "GRUB on the selected disk",
+    ),
+    config("branding/ojuny/notes-partition.qml", "On x86 BIOS systems"),
+))
+
+# INVENTORY: calamares.35.3
+row("calamares.35.3", "the generated host block has no hardcoded system", lambda: (
+    absent(
+        "nixos/flake_structure.py",
+        'system = "x86_64-linux"',
+    ),
+    absent(
+        "packages/ojuny-calamares-extensions/modules/ojuny/flake_structure.py",
+        'system = "x86_64-linux"',
+    ),
 ))

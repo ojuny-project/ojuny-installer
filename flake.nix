@@ -43,98 +43,132 @@
       ...
     }:
     let
-      system = "x86_64-linux";
       lib = nixpkgs.lib;
-
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       settings = (import ./unattended/default-settings.nix) // (inputs.settings.settings or { });
 
-      iso = nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs;
-          target = fullTarget;
+      mkConfigs =
+        system:
+        let
+          fullTarget = lib.nixosSystem {
+            inherit system;
+            specialArgs = { inherit inputs; };
+            modules = [
+              inputs.ojuny-template.modules.nixos.host-imports
+            ];
+          };
+
+          fullTargetLatest = lib.nixosSystem {
+            inherit system;
+            specialArgs = { inherit inputs; };
+            modules = [
+              inputs.ojuny-template.modules.nixos.host-imports
+              ({ lib, pkgs, ... }: {
+                boot.kernelPackages = lib.mkForce pkgs.linuxPackages_latest;
+              })
+            ];
+          };
+
+          iso = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs;
+              target = fullTarget;
+            };
+            modules = [ ./nixos/iso.nix ];
+          };
+
+          discoveryIso = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs;
+              target = fullTarget;
+            };
+            modules = [ ./nixos/discovery-iso.nix ];
+          };
+
+          unattended = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs settings;
+              target = fullTarget;
+            };
+            modules = [ ./nixos/unattended.nix ];
+          };
+
+          discoveryUnattended = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs settings;
+              target = fullTarget;
+            };
+            modules = [ ./nixos/discovery-unattended.nix ];
+          };
+
+          persistent = lib.nixosSystem {
+            inherit system;
+            specialArgs = { inherit inputs; };
+            modules = [ ./nixos/persistent.nix ];
+          };
+
+          fullIso = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs;
+              target = fullTarget;
+              targetLatest = fullTargetLatest;
+            };
+            modules = [ ./nixos/full-iso.nix ];
+          };
+
+          fullUnattended = lib.nixosSystem {
+            inherit system;
+            specialArgs = {
+              inherit inputs settings;
+              target = fullTarget;
+              targetLatest = fullTargetLatest;
+            };
+            modules = [ ./nixos/full-unattended.nix ];
+          };
+        in
+        {
+          inherit
+            iso
+            discoveryIso
+            unattended
+            discoveryUnattended
+            persistent
+            fullTarget
+            fullTargetLatest
+            fullIso
+            fullUnattended
+            ;
         };
-        modules = [ ./nixos/iso.nix ];
-      };
 
-      discoveryIso = nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs;
-          target = fullTarget;
-        };
-        modules = [ ./nixos/discovery-iso.nix ];
-      };
-
-      unattended = lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs settings;
-          target = fullTarget;
-        };
-        modules = [ ./nixos/unattended.nix ];
-      };
-
-      discoveryUnattended = lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs settings;
-          target = fullTarget;
-        };
-        modules = [ ./nixos/discovery-unattended.nix ];
-      };
-
-      persistent = lib.nixosSystem {
-        inherit system;
-        specialArgs = { inherit inputs; };
-        modules = [ ./nixos/persistent.nix ];
-      };
-
-      fullTarget = lib.nixosSystem {
-        inherit system;
-        specialArgs = { inherit inputs; };
-        modules = [
-          inputs.ojuny-template.modules.nixos.host-imports
-        ];
-      };
-
-      fullTargetLatest = lib.nixosSystem {
-        inherit system;
-        specialArgs = { inherit inputs; };
-        modules = [
-          inputs.ojuny-template.modules.nixos.host-imports
-          ({ lib, pkgs, ... }: {
-            boot.kernelPackages = lib.mkForce pkgs.linuxPackages_latest;
-          })
-        ];
-      };
-
-      fullIso = lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs;
-          target = fullTarget;
-          targetLatest = fullTargetLatest;
-        };
-        modules = [ ./nixos/full-iso.nix ];
-      };
-
-      fullUnattended = lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs settings;
-          target = fullTarget;
-          targetLatest = fullTargetLatest;
-        };
-        modules = [ ./nixos/full-unattended.nix ];
-      };
+      configsBySystem = lib.genAttrs systems mkConfigs;
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [ system ];
+      inherit systems;
 
       perSystem =
         { pkgs, system, ... }:
         let
+          configs = configsBySystem.${system};
+          inherit (configs)
+            iso
+            discoveryIso
+            unattended
+            discoveryUnattended
+            persistent
+            fullTarget
+            fullTargetLatest
+            fullIso
+            fullUnattended
+            ;
+
           ojuny-calamares-extensions = pkgs.callPackage ./packages/ojuny-calamares-extensions {
             templatePath = inputs.ojuny-template.outPath;
             prepareRepo = (inputs.ojuny-template.packages.${system} or { }).prepare-repo or null;
@@ -186,6 +220,30 @@
               python -m unittest discover -s tests -v
             '';
           };
+
+          persistentPackages = lib.optionalAttrs (system == "x86_64-linux") {
+            ojuny-image-persistent = persistent.config.system.build.diskoImagesScript;
+          };
+
+          persistentApps = lib.optionalAttrs (system == "x86_64-linux") {
+            make-persistent-image = {
+              type = "app";
+              program = "${
+                pkgs.writeShellApplication {
+                  name = "make-persistent-image";
+                  runtimeInputs = [
+                    pkgs.coreutils
+                    pkgs.nix
+                    pkgs.qemu
+                  ];
+                  text = ''
+                    export OJUNY_DISKO_IMAGE_SCRIPT="${persistent.config.system.build.diskoImagesScript}"
+                    ${builtins.readFile ./scripts/make-persistent-image.sh}
+                  '';
+                }
+              }/bin/make-persistent-image";
+            };
+          };
         in
         {
           formatter = pkgs.nixfmt;
@@ -199,64 +257,49 @@
             unattended-iso-discovery = discoveryUnattended.config.system.build.isoImage;
             ojuny-iso-offline = fullIso.config.system.build.isoImage;
             unattended-iso-offline = fullUnattended.config.system.build.isoImage;
-            ojuny-image-persistent = persistent.config.system.build.diskoImagesScript;
-          };
+          }
+          // persistentPackages;
 
-          apps.make-unattended-iso = {
-            type = "app";
-            program = "${
-              pkgs.writeShellApplication {
-                name = "make-unattended-iso";
-                runtimeInputs = [
-                  pkgs.coreutils
-                  pkgs.git
-                  pkgs.mkpasswd
-                  pkgs.nix
-                  pkgs.python3
-                ];
-                text = ''
-                  export OJUNY_INSTALLER_SOURCE="${self}"
-                  ${builtins.readFile ./scripts/make-unattended-iso.sh}
-                '';
-              }
-            }/bin/make-unattended-iso";
-          };
+          apps = {
+            make-unattended-iso = {
+              type = "app";
+              program = "${
+                pkgs.writeShellApplication {
+                  name = "make-unattended-iso";
+                  runtimeInputs = [
+                    pkgs.coreutils
+                    pkgs.git
+                    pkgs.mkpasswd
+                    pkgs.nix
+                    pkgs.python3
+                  ];
+                  text = ''
+                    export OJUNY_INSTALLER_SOURCE="${self}"
+                    ${builtins.readFile ./scripts/make-unattended-iso.sh}
+                  '';
+                }
+              }/bin/make-unattended-iso";
+            };
 
-          apps.make-persistent-image = {
-            type = "app";
-            program = "${
-              pkgs.writeShellApplication {
-                name = "make-persistent-image";
-                runtimeInputs = [
-                  pkgs.coreutils
-                  pkgs.nix
-                  pkgs.qemu
-                ];
-                text = ''
-                  export OJUNY_DISKO_IMAGE_SCRIPT="${persistent.config.system.build.diskoImagesScript}"
-                  ${builtins.readFile ./scripts/make-persistent-image.sh}
-                '';
-              }
-            }/bin/make-persistent-image";
-          };
+            ci = {
+              type = "app";
+              program = "${
+                pkgs.writeShellApplication {
+                  name = "ci";
+                  runtimeInputs = [ pkgs.nix ];
+                  text = ''
+                    exec nix flake check "$@"
+                  '';
+                }
+              }/bin/ci";
+            };
 
-          apps.ci = {
-            type = "app";
-            program = "${
-              pkgs.writeShellApplication {
-                name = "ci";
-                runtimeInputs = [ pkgs.nix ];
-                text = ''
-                  exec nix flake check "$@"
-                '';
-              }
-            }/bin/ci";
-          };
-
-          apps.install-report = {
-            type = "app";
-            program = "${install-report}/bin/install-report";
-          };
+            install-report = {
+              type = "app";
+              program = "${install-report}/bin/install-report";
+            };
+          }
+          // persistentApps;
 
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
@@ -540,12 +583,21 @@
           };
         };
 
-      flake.nixosConfigurations.ojuny-iso = iso;
-      flake.nixosConfigurations.ojuny-iso-discovery = discoveryIso;
-      flake.nixosConfigurations.ojuny-unattended = unattended;
-      flake.nixosConfigurations.ojuny-unattended-discovery = discoveryUnattended;
-      flake.nixosConfigurations.ojuny-iso-offline = fullIso;
-      flake.nixosConfigurations.ojuny-image-persistent = persistent;
-      flake.nixosConfigurations.ojuny-unattended-offline = fullUnattended;
+      flake.nixosConfigurations = {
+        ojuny-iso = configsBySystem.x86_64-linux.iso;
+        ojuny-iso-discovery = configsBySystem.x86_64-linux.discoveryIso;
+        ojuny-unattended = configsBySystem.x86_64-linux.unattended;
+        ojuny-unattended-discovery = configsBySystem.x86_64-linux.discoveryUnattended;
+        ojuny-iso-offline = configsBySystem.x86_64-linux.fullIso;
+        ojuny-image-persistent = configsBySystem.x86_64-linux.persistent;
+        ojuny-unattended-offline = configsBySystem.x86_64-linux.fullUnattended;
+
+        ojuny-iso-aarch64 = configsBySystem.aarch64-linux.iso;
+        ojuny-iso-discovery-aarch64 = configsBySystem.aarch64-linux.discoveryIso;
+        ojuny-unattended-aarch64 = configsBySystem.aarch64-linux.unattended;
+        ojuny-unattended-discovery-aarch64 = configsBySystem.aarch64-linux.discoveryUnattended;
+        ojuny-iso-offline-aarch64 = configsBySystem.aarch64-linux.fullIso;
+        ojuny-unattended-offline-aarch64 = configsBySystem.aarch64-linux.fullUnattended;
+      };
     };
 }

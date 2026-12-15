@@ -42,6 +42,18 @@ let
   };
 
   templateRevision = inputs.ojuny-template.rev or inputs.ojuny-template.dirtyRev or "unknown";
+
+  targetPaths = [
+    target.config.system.build.toplevel
+    target.pkgs.stdenv
+  ]
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isx86 [
+    target.pkgs.microcode-intel
+    target.pkgs.microcode-amd
+  ]
+  ++ [
+    target.pkgs.base16-schemes
+  ];
 in
 {
   imports = [
@@ -82,7 +94,12 @@ in
 
   isoImage.edition = lib.mkForce "installer-offline";
   isoImage.volumeID = "OJUNY_OFFLINE";
-  image.baseName = lib.mkForce "ojuny-offline";
+  image.baseName = lib.mkForce (
+    "ojuny-offline"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
 
   desktop.ojuny.mango.execOnce = lib.mkForce [
     "dms run"
@@ -199,19 +216,9 @@ in
 
   ojuny.plymouth.enable = lib.mkForce false;
 
-  environment.etc."ojuny/target-toplevels".text = lib.concatMapStrings (path: path + "\n") [
-    target.config.system.build.toplevel
-    target.pkgs.stdenv
-    target.pkgs.microcode-intel
-    target.pkgs.microcode-amd
-    target.pkgs.base16-schemes
-  ];
+  environment.etc."ojuny/target-toplevels".text = lib.concatMapStrings (
+    path: path + "\n"
+  ) targetPaths;
 
-  isoImage.storeContents = lib.mkAfter [
-    target.config.system.build.toplevel
-    target.pkgs.stdenv
-    target.pkgs.microcode-intel
-    target.pkgs.microcode-amd
-    target.pkgs.base16-schemes
-  ];
+  isoImage.storeContents = lib.mkAfter targetPaths;
 }

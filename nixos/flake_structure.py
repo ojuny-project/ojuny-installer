@@ -423,7 +423,6 @@ def _host_block(hostname, clone_path, update_gui=True):
             clone_path=json.dumps(clone_path),
         )
     return """  flake.nixosConfigurations.{hostname} = inputs.nixpkgs.lib.nixosSystem {{
-    system = "x86_64-linux";
     modules = [
 {modules}
     ];

@@ -49,7 +49,7 @@ Rectangle {
     }
 
     function bootLine() {
-        if (Global.value("firmwareType") === "efi")
+        if (Global.value("firmwareType") !== "bios")
             return qsTr("systemd-boot on the EFI system partition")
         return qsTr("GRUB on the selected disk")
     }

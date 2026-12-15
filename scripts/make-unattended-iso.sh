@@ -4,6 +4,7 @@ set -euo pipefail
 REPO_ROOT="${OJUNY_INSTALLER_SOURCE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 
 flake="${OJUNY_FLAKE:-}"
+target_system="${OJUNY_TARGET_SYSTEM:-$(uname -m)-linux}"
 branch=""
 disk="auto"
 firmware="auto"
@@ -50,6 +51,8 @@ the flake and leaves the modified copy at /home/<user>/repos/nix-flake.
 Options:
   --template URL|PATH    Template fork used through --override-input
   --flake URL|PATH       Alias for --template
+  --system SYSTEM        Target system: x86_64-linux or aarch64-linux
+                        (default: this host)
   --branch NAME         Git branch of the template (empty uses its default,
                         not supported with a local template path)
   --disk DEVICE         Target disk, or auto to select at boot (default: auto)
@@ -145,6 +148,10 @@ while [ "$#" -gt 0 ]; do
   case "$1" in
     --template | --flake)
       flake="${2:-}"
+      shift 2
+      ;;
+    --system)
+      target_system="${2:-}"
       shift 2
       ;;
     --branch)
@@ -287,6 +294,14 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
+case "$target_system" in
+  x86_64-linux | aarch64-linux) ;;
+  *)
+    echo "make-unattended-iso: system must be x86_64-linux or aarch64-linux" >&2
+    exit 2
+    ;;
+esac
+
 if [ "$interactive" -eq 1 ]; then
   cat <<'EOF'
 ============================================================
@@ -297,6 +312,16 @@ Build an unattended installer from the base template or your own fork.
 Press Enter to accept a default.
 
 EOF
+
+  read -r -p "Target system [${target_system}]: " answer
+  target_system="${answer:-$target_system}"
+  case "$target_system" in
+    x86_64-linux | aarch64-linux) ;;
+    *)
+      echo "make-unattended-iso: system must be x86_64-linux or aarch64-linux" >&2
+      exit 2
+      ;;
+  esac
 
   PS3="ISO variant: "
   select variant in "online" "offline" "discovery"; do
@@ -335,8 +360,13 @@ EOF
   read -r -p "Target disk [auto]: " answer
   disk="${answer:-auto}"
 
+  if [ "$target_system" = "x86_64-linux" ]; then
+    firmware_options=("auto" "efi" "bios")
+  else
+    firmware_options=("auto" "efi")
+  fi
   PS3="Firmware: "
-  select choice in "auto" "efi" "bios"; do
+  select choice in "${firmware_options[@]}"; do
     case "$choice" in
       auto | efi | bios)
         firmware="$choice"
@@ -517,6 +547,11 @@ case "$firmware" in
     exit 2
     ;;
 esac
+
+if [ "$firmware" = "bios" ] && [ "$target_system" != "x86_64-linux" ]; then
+  echo "make-unattended-iso: firmware bios is only supported on x86_64-linux" >&2
+  exit 2
+fi
 
 case "$final_action" in
   reboot | poweroff) ;;
@@ -757,7 +792,7 @@ else
 fi
 
 build_args=(
-  "path:$REPO_ROOT#$iso_output"
+  "path:$REPO_ROOT#packages.$target_system.$iso_output"
   --override-input ojuny-template "$flake_ref"
   --override-input settings "path:$tmp"
   --no-write-lock-file
@@ -774,7 +809,7 @@ if [ "$dry_run" -eq 1 ]; then
   exit 0
 fi
 
-echo "building ISO from $flake"
+echo "building $target_system ISO from $flake"
 out="$(nix build "${build_args[@]}")"
 
 iso="$(find "$out" -type f -name '*.iso' -print -quit)"

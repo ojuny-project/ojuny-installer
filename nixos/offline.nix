@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 
@@ -54,5 +55,6 @@ in
   isoImage.storeContents = lib.mkAfter (flakeInputs ++ config.ojuny.preloadPaths);
 
   isoImage.compressImage = false;
-  isoImage.squashfsCompression = "xz -Xbcj x86 -Xdict-size 100%";
+  isoImage.squashfsCompression =
+    if pkgs.stdenv.hostPlatform.isx86 then "xz -Xbcj x86 -Xdict-size 100%" else "xz -Xdict-size 100%";
 }

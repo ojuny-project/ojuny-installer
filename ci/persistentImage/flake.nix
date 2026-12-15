@@ -5,7 +5,11 @@
   inputs.nixpkgs.follows = "target/nixpkgs";
 
   outputs =
-    { self, target, nixpkgs }:
+    {
+      self,
+      target,
+      nixpkgs,
+    }:
     let
       systems = [ "x86_64-linux" ];
 
@@ -24,19 +28,22 @@
             self = target;
             inputs = target.inputs;
           };
-          checks =
-            lib.filterAttrs (name: _: name == "heavy-persistent-2-5") heavy
-            // persistent;
+          checks = lib.filterAttrs (name: _: name == "heavy-persistent-2-5") heavy // persistent;
         in
         pkgs.linkFarm "ojuny-installer-persistentImage-full-${system}" (
-          lib.mapAttrsToList (name: check: { inherit name; path = check; }) checks
+          lib.mapAttrsToList (name: check: {
+            inherit name;
+            path = check;
+          }) checks
         );
     in
     {
       hydraJobs = builtins.listToAttrs (
         map (system: {
           name = system;
-          value = { full = mkFull system; };
+          value = {
+            full = mkFull system;
+          };
         }) systems
       );
     };

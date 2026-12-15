@@ -7,7 +7,8 @@ These files are parseable skeletons. They are not exposed in `checks` or
   set. It imports `template.modules.nixos.host-imports` and uses
   `virtio-vga-gl` and OCR.
 - `install-vm.nix` defines the unattended install run. It takes an ISO path and
-  creates a qcow2 disk.
+  creates a qcow2 disk. It uses `qemu-system-x86_64` on x86_64 and
+  `qemu-system-aarch64` with the AAVMF UEFI firmware on aarch64.
 
 ## Wiring
 

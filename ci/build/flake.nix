@@ -5,9 +5,16 @@
   inputs.nixpkgs.follows = "target/nixpkgs";
 
   outputs =
-    { self, target, nixpkgs }:
+    {
+      self,
+      target,
+      nixpkgs,
+    }:
     let
-      systems = [ "x86_64-linux" ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
       mkFull =
         system:
@@ -16,8 +23,7 @@
           lib = pkgs.lib;
           packages = lib.filterAttrs (_: lib.isDerivation) target.packages.${system};
           configurations = lib.filterAttrs (
-            _: configuration:
-            (configuration.pkgs.stdenv.hostPlatform.system or null) == system
+            _: configuration: (configuration.pkgs.stdenv.hostPlatform.system or null) == system
           ) target.nixosConfigurations;
           entries =
             lib.mapAttrsToList (name: package: {
@@ -35,7 +41,9 @@
       hydraJobs = builtins.listToAttrs (
         map (system: {
           name = system;
-          value = { full = mkFull system; };
+          value = {
+            full = mkFull system;
+          };
         }) systems
       );
     };

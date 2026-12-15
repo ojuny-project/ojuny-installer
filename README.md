@@ -6,28 +6,40 @@
 
 ## Requirements
 
-- `x86_64-linux` with Nix and flakes enabled.
+- `x86_64-linux` or `aarch64-linux` with Nix and flakes enabled. An `x86_64-linux` host builds the `aarch64-linux` outputs through QEMU binfmt or a remote aarch64 builder.
 - 4 GB RAM and a 30 GB target disk.
 - An 8 GB USB key. The offline images are checked against 8,000,000,000 bytes.
 - Network access is needed to build and for online installs. The offline images carry the target closure and the template's locked flake inputs, so the default full-system install runs without network. Non-default hardware modules, out-of-tree drivers and optional patches can still need it.
 
 ## Build
 
-The six ISO targets in `flake.nix`:
+The six ISO targets in `flake.nix` are built per system. Build for the host system with the short package name, or explicitly for either supported system:
 
 ```sh
-nix build .#ojuny-iso               # attended, online
-nix build .#ojuny-iso-discovery     # attended, discovery cache
-nix build .#unattended-iso          # unattended, online
-nix build .#unattended-iso-discovery
-nix build .#ojuny-iso-offline       # attended, full system
-nix build .#unattended-iso-offline  # unattended, full system
+# x86_64-linux
+nix build .#packages.x86_64-linux.ojuny-iso               # attended, online
+nix build .#packages.x86_64-linux.ojuny-iso-discovery     # attended, discovery cache
+nix build .#packages.x86_64-linux.unattended-iso          # unattended, online
+nix build .#packages.x86_64-linux.unattended-iso-discovery
+nix build .#packages.x86_64-linux.ojuny-iso-offline       # attended, full system
+nix build .#packages.x86_64-linux.unattended-iso-offline  # unattended, full system
+
+# aarch64-linux
+nix build .#packages.aarch64-linux.ojuny-iso
+nix build .#packages.aarch64-linux.ojuny-iso-discovery
+nix build .#packages.aarch64-linux.unattended-iso
+nix build .#packages.aarch64-linux.unattended-iso-discovery
+nix build .#packages.aarch64-linux.ojuny-iso-offline
+nix build .#packages.aarch64-linux.unattended-iso-offline
 ```
 
-Images land in `result/iso/*.iso`; offline images carry the full system runtime closure. Build the unattended image with the settings wrapper:
+The `x86_64-linux` configuration names keep their existing names; the aarch64 counterparts add the `-aarch64` suffix, for example `ojuny-iso-aarch64` and `ojuny-unattended-offline-aarch64`. Aarch64 artifact base names include `-aarch64-linux` and the output file names include `-aarch64`, while the x86 output names stay unchanged. The six ISOs are separate per-architecture images, not a combined multi-architecture image. The deprecated `ojuny-image-persistent` target stays `x86_64-linux` only.
+
+Images land in `result/iso/*.iso`; offline images carry the full system runtime closure. Build the unattended image with the settings wrapper. The target system defaults to the host; pass `--system aarch64-linux` to build an aarch64 ISO from an `x86_64-linux` host:
 
 ```sh
 nix run github:ojuny-project/ojuny-installer#make-unattended-iso
+nix run github:ojuny-project/ojuny-installer#make-unattended-iso -- --system aarch64-linux --online
 ```
 
 Build the persistent image (deprecated, use `ojuny-liveimg` for image creation):
@@ -57,6 +69,30 @@ qemu-system-x86_64 \
 ```
 
 The VM needs `virtio-vga-gl` with `gl=on`; plain VGA, QXL and 2D `virtio-vga` render the Wayland session incorrectly. The attended ISO has been booted with 4 GB RAM and two threads; install time is not measured. Use `-nic none` to test an offline image.
+
+On `aarch64-linux` the ISO is UEFI-only. On an `x86_64-linux` host, build the aarch64 ISO and boot it with `qemu-system-aarch64` and the AAVMF firmware from the aarch64 nixpkgs:
+
+```sh
+nix build .#packages.aarch64-linux.ojuny-iso
+qemu-img create -f qcow2 /tmp/ojuny-aarch64-test.qcow2 20G
+firmware="$(nix build --no-link --print-out-paths nixpkgs#legacyPackages.aarch64-linux.OVMF.fd)"
+cp "$firmware/FV/AAVMF_VARS.fd" /tmp/ojuny-aarch64-vars.fd
+chmod u+w /tmp/ojuny-aarch64-vars.fd
+iso="$(echo result/iso/*aarch64*.iso)"
+
+qemu-system-aarch64 \
+  -machine virt -cpu max -m 4096 -smp 4 \
+  -drive if=pflash,format=raw,unit=0,readonly=on,file="$firmware/FV/AAVMF_CODE.fd" \
+  -drive if=pflash,format=raw,unit=1,format=raw,file=/tmp/ojuny-aarch64-vars.fd \
+  -device virtio-gpu-gl-pci \
+  -device virtio-keyboard-pci -device virtio-tablet-pci \
+  -drive file="$iso",media=cdrom,readonly=on \
+  -drive file=/tmp/ojuny-aarch64-test.qcow2,if=virtio \
+  -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
+  -display gtk,gl=on
+```
+
+Use `-enable-kvm -cpu host` instead of `-cpu max` on a native `aarch64-linux` host.
 
 ## Write to USB
 
@@ -90,7 +126,7 @@ ships one.
 
 ## Limits
 
-- `x86_64-linux` only. UEFI uses systemd-boot; BIOS uses GRUB with a generated keyfile for encrypted boot.
+- `x86_64-linux` and `aarch64-linux`. UEFI uses systemd-boot. BIOS uses GRUB with a generated keyfile for encrypted boot and is available only on `x86_64-linux`; aarch64 is EFI-only.
 - The unattended ISO wipes the configured disk and does not configure Wi-Fi.
 - The attended installer can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions,
   and install alongside an existing system. It does not resize NTFS; shrink the

@@ -9,6 +9,20 @@
   ...
 }:
 
+let
+  targetPaths = [
+    target.config.system.build.toplevel
+    targetLatest.config.system.build.toplevel
+    target.pkgs.stdenv
+  ]
+  ++ lib.optionals pkgs.stdenv.hostPlatform.isx86 [
+    target.pkgs.microcode-intel
+    target.pkgs.microcode-amd
+  ]
+  ++ [
+    target.pkgs.base16-schemes
+  ];
+in
 {
   imports = [
     (modulesPath + "/installer/cd-dvd/installation-cd-minimal.nix")
@@ -21,8 +35,13 @@
 
   isoImage.edition = "unattended-offline";
   isoImage.volumeID = "OJUNY_UNATTENDED";
-  image.baseName = lib.mkForce "ojuny-unattended-offline";
-  isoImage.makeBiosBootable = true;
+  image.baseName = lib.mkForce (
+    "ojuny-unattended-offline"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
+  isoImage.makeBiosBootable = pkgs.stdenv.hostPlatform.isx86;
 
   ojuny.gpu = lib.mkForce "none";
   programs.dms-greeter.enable = lib.mkForce false;
@@ -33,26 +52,20 @@
     wants = [ "network-online.target" ];
   };
 
-  environment.etc."ojuny/target-toplevels".text = lib.concatMapStrings (path: path + "\n") [
-    target.config.system.build.toplevel
-    targetLatest.config.system.build.toplevel
-    target.pkgs.stdenv
-    target.pkgs.microcode-intel
-    target.pkgs.microcode-amd
-    target.pkgs.base16-schemes
-  ];
+  environment.etc."ojuny/target-toplevels".text = lib.concatMapStrings (
+    path: path + "\n"
+  ) targetPaths;
 
-  isoImage.storeContents = lib.mkAfter [
-    target.config.system.build.toplevel
-    targetLatest.config.system.build.toplevel
-    target.pkgs.stdenv
-    target.pkgs.microcode-intel
-    target.pkgs.microcode-amd
-    target.pkgs.base16-schemes
-    pkgs.grub2
-    pkgs.grub2_efi
-    pkgs.efibootmgr
-    pkgs.fish
-    pkgs.glibcLocales
-  ];
+  isoImage.storeContents = lib.mkAfter (
+    targetPaths
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isx86 [
+      pkgs.grub2
+      pkgs.grub2_efi
+    ]
+    ++ [
+      pkgs.efibootmgr
+      pkgs.fish
+      pkgs.glibcLocales
+    ]
+  );
 }

@@ -43,8 +43,13 @@
 
   isoImage.edition = "unattended-discovery";
   isoImage.volumeID = "OJUNY_UNATTENDED_DISCOVERY";
-  image.baseName = lib.mkForce "ojuny-unattended-discovery";
-  isoImage.makeBiosBootable = true;
+  image.baseName = lib.mkForce (
+    "ojuny-unattended-discovery"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
+  isoImage.makeBiosBootable = pkgs.stdenv.hostPlatform.isx86;
   isoImage.storeContents = lib.mkAfter config.ojuny.prebuildPaths;
 
   systemd.services.ojuny-unattended-install = {

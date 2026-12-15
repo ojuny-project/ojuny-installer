@@ -514,7 +514,20 @@ def root_is_btrfs(hardware):
     ) is not None
 
 
+def normalized_firmware(firmware_type):
+    if install_system() == "x86_64-linux":
+        return firmware_type
+    if firmware_type not in (None, "", "efi"):
+        raise RuntimeError(
+            "BIOS firmware is not supported on {}; boot the installer with UEFI firmware".format(
+                install_system()
+            )
+        )
+    return "efi"
+
+
 def bootloader_module(firmware_type, device, extra_lines, btrfs_root):
+    firmware_type = normalized_firmware(firmware_type)
     lines = []
     if firmware_type == "efi":
         lines += [
@@ -1580,7 +1593,7 @@ def install():
     )
     keymap = keymap.strip() if keymap else None
 
-    firmware = global_storage.value("firmwareType")
+    firmware = normalized_firmware(global_storage.value("firmwareType"))
     device = boot_device()
     partitions = global_storage.value("partitions") or []
     reject_reused_windows_esp(root)

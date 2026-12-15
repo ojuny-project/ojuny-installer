@@ -5,9 +5,16 @@
   inputs.nixpkgs.follows = "target/nixpkgs";
 
   outputs =
-    { self, target, nixpkgs }:
+    {
+      self,
+      target,
+      nixpkgs,
+    }:
     let
-      systems = [ "x86_64-linux" ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
 
       mkFull =
         system:
@@ -30,14 +37,19 @@
           ) heavy;
         in
         pkgs.linkFarm "ojuny-installer-isos-full-${system}" (
-          lib.mapAttrsToList (name: check: { inherit name; path = check; }) checks
+          lib.mapAttrsToList (name: check: {
+            inherit name;
+            path = check;
+          }) checks
         );
     in
     {
       hydraJobs = builtins.listToAttrs (
         map (system: {
           name = system;
-          value = { full = mkFull system; };
+          value = {
+            full = mkFull system;
+          };
         }) systems
       );
     };

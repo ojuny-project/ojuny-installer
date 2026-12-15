@@ -54,30 +54,33 @@ let
       type = "disk";
       content = {
         type = "gpt";
-        partitions = {
-          boot = {
-            size = "1M";
-            type = "EF02";
-            priority = 1;
-          };
-          ESP = {
-            size = "4G";
-            type = "EF00";
-            priority = 2;
-            content = {
-              type = "filesystem";
-              format = "vfat";
-              mountpoint = "/boot";
-              mountOptions = [ "umask=0077" ];
+        partitions =
+          lib.optionalAttrs pkgs.stdenv.hostPlatform.isx86 {
+            boot = {
+              size = "1M";
+              type = "EF02";
+              priority = 1;
             };
-          };
-          root = {
-            size = "100%";
-            priority = 4;
-            content = rootContent;
-          };
-        }
-        // swapPartition;
+          }
+          // {
+            ESP = {
+              size = "4G";
+              type = "EF00";
+              priority = 2;
+              content = {
+                type = "filesystem";
+                format = "vfat";
+                mountpoint = "/boot";
+                mountOptions = [ "umask=0077" ];
+              };
+            };
+            root = {
+              size = "100%";
+              priority = 4;
+              content = rootContent;
+            };
+          }
+          // swapPartition;
       };
     };
   };
@@ -166,6 +169,10 @@ in
         "bios"
       ];
       message = "unattended.firmware must be auto, efi or bios";
+    }
+    {
+      assertion = settings.firmware != "bios" || pkgs.stdenv.hostPlatform.isx86;
+      message = "unattended.firmware = bios is only supported on x86_64-linux";
     }
     {
       assertion = builtins.elem settings.mode [

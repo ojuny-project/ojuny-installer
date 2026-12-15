@@ -188,7 +188,12 @@ in
   isoImage.edition = lib.mkForce "installer-discovery";
   isoImage.volumeID = lib.mkForce "OJUNY_DISCOVERY";
   isoImage.storeContents = lib.mkAfter config.ojuny.prebuildPaths;
-  image.baseName = lib.mkForce "ojuny-discovery";
+  image.baseName = lib.mkForce (
+    "ojuny-discovery"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
 
   desktop.ojuny.mango.execOnce = lib.mkForce [
     "dms run"

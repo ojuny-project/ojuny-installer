@@ -396,8 +396,16 @@ def resolve_disk(settings):
 def resolve_firmware(settings):
     requested = settings.get("firmware")
     if requested and requested != "auto":
-        return requested
-    return "efi" if os.path.isdir("/sys/firmware/efi") else "bios"
+        firmware = requested
+    else:
+        firmware = "efi" if os.path.isdir("/sys/firmware/efi") else "bios"
+    if firmware == "bios" and install_system() != "x86_64-linux":
+        raise RuntimeError(
+            "BIOS firmware is only supported on x86_64-linux; boot with UEFI on {}".format(
+                install_system()
+            )
+        )
+    return firmware
 
 
 def prepare_home(settings, disk, username):
@@ -883,6 +891,7 @@ def regenerate_hardware(root, firmware, disk, custom=False):
 
 
 def write_hardware(root, settings, home=None):
+    system = install_system()
     encryption = settings.get("encryption") or {}
     root_content = (
         """{
@@ -969,6 +978,22 @@ def write_hardware(root, settings, home=None):
 
     disk = settings["disk"]
     firmware = settings["firmware"]
+    if firmware == "bios" and system != "x86_64-linux":
+        raise RuntimeError(
+            "BIOS firmware is only supported on x86_64-linux; boot with UEFI on {}".format(
+                system
+            )
+        )
+    bios_boot_partition = (
+        """            boot = {{
+              size = "1M";
+              type = "EF02";
+              priority = 1;
+            }};
+"""
+        if system == "x86_64-linux"
+        else ""
+    )
     candidates = flake_structure.find_modules(root, "system-hardware") or flake_structure.find_modules(
         root, "system-bootloader"
     )
@@ -1003,12 +1028,7 @@ def write_hardware(root, settings, home=None):
         content = {{
           type = "gpt";
           partitions = {{
-            boot = {{
-              size = "1M";
-              type = "EF02";
-              priority = 1;
-            }};
-            ESP = {{
+{bios_boot_partition}            ESP = {{
               size = "4G";
               type = "EF00";
               priority = 2;
@@ -1036,7 +1056,7 @@ def write_hardware(root, settings, home=None):
 
       ojuny.network.deploy-rs.enable = lib.mkDefault {remote};
 
-      nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+      nixpkgs.hostPlatform = lib.mkDefault {host_platform};
     }};
 
   flake.modules.nixos.system-bootloader =
@@ -1051,11 +1071,13 @@ def write_hardware(root, settings, home=None):
 }}
 """.format(
                 disk=nix_string(disk),
+                bios_boot_partition=bios_boot_partition,
                 root_content=root_content,
                 swap=swap,
                 home_disk=home_disk,
                 efi="true" if firmware == "efi" else "false",
                 bios="true" if firmware == "bios" else "false",
+                host_platform=nix_string(system),
                 remote="true",
             )
         )

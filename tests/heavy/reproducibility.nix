@@ -5,6 +5,7 @@
 }:
 let
   lib = pkgs.lib;
+  system = pkgs.stdenv.hostPlatform.system;
   source = lib.cleanSource ../..;
 in
 {
@@ -30,7 +31,7 @@ in
         for store in store-one store-two; do
           nix build \
             --store "$PWD/$store" \
-            "path:$PWD/source#ojuny-iso" \
+            "path:$PWD/source#packages.${system}.ojuny-iso" \
             --no-link \
             --print-out-paths > "$store.out"
           iso="$(echo "$(cat "$store.out")"/iso/*.iso)"

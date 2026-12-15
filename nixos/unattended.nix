@@ -18,8 +18,13 @@
   ];
 
   isoImage.edition = "unattended";
-  image.baseName = lib.mkForce "ojuny-unattended";
-  isoImage.makeBiosBootable = true;
+  image.baseName = lib.mkForce (
+    "ojuny-unattended"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
+  isoImage.makeBiosBootable = pkgs.stdenv.hostPlatform.isx86;
   isoImage.storeContents = lib.mkAfter config.ojuny.prebuildPaths;
 
   systemd.services.ojuny-unattended-install = {

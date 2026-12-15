@@ -6,7 +6,8 @@
 let
   lib = pkgs.lib;
   system = pkgs.stdenv.hostPlatform.system;
-  cfg = name: self.nixosConfigurations.${name}.config;
+  suffix = lib.optionalString (system != "x86_64-linux") "-aarch64";
+  cfg = name: self.nixosConfigurations.${name + suffix}.config;
   pkg = name: self.packages.${system}.${name};
 
   acceptance = import ../acceptance.nix {

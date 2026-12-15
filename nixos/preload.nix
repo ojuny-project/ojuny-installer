@@ -13,13 +13,23 @@ let
   desktop = template.inputs.ojuny-desktop;
   shell = desktop.inputs.dux-shell;
 
-  generated = ./preload-paths.txt;
+  generated = ./preload-paths-${hostSystem}.txt;
+  legacyGenerated = ./preload-paths.txt;
 
   generatedPaths =
-    if builtins.pathExists generated then
-      builtins.filter (path: path != "") (lib.splitString "\n" (builtins.readFile generated))
+    let
+      file =
+        if builtins.pathExists generated then
+          generated
+        else if hostSystem == "x86_64-linux" && builtins.pathExists legacyGenerated then
+          legacyGenerated
+        else
+          null;
+    in
+    if file == null then
+      [ ]
     else
-      [ ];
+      builtins.filter (path: path != "") (lib.splitString "\n" (builtins.readFile file));
 
   withContext =
     path:

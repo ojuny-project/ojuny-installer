@@ -12,7 +12,8 @@ boundaries.
 Attended offline ISO:
 
 ```sh
-nix build .#ojuny-iso-offline
+nix build .#packages.x86_64-linux.ojuny-iso-offline
+nix build .#packages.aarch64-linux.ojuny-iso-offline
 ```
 
 The image is written to `result/iso/*.iso`.
@@ -21,20 +22,25 @@ Unattended offline ISO:
 
 ```sh
 nix run .#make-unattended-iso -- --offline \
+  --system aarch64-linux \
   --flake "$HOME/repos/my-template" \
   --disk /dev/disk/by-id/...
 ```
 
-The image is copied to `result-unattended/`.
+The target system defaults to the host. The image is copied to
+`result-unattended/`.
 
 ## Outputs
 
-- `packages.ojuny-iso-offline`
-- `packages.unattended-iso-offline`
-- `nixosConfigurations.ojuny-iso-offline`
-- `nixosConfigurations.ojuny-unattended-offline`
+- `packages.<system>.ojuny-iso-offline`
+- `packages.<system>.unattended-iso-offline`
+- `nixosConfigurations.ojuny-iso-offline` (`x86_64-linux`) and
+  `nixosConfigurations.ojuny-iso-offline-aarch64` (`aarch64-linux`)
+- `nixosConfigurations.ojuny-unattended-offline` (`x86_64-linux`) and
+  `nixosConfigurations.ojuny-unattended-offline-aarch64` (`aarch64-linux`)
 
-The online outputs are unchanged.
+The online outputs are unchanged. The aarch64 artifact base names include
+`-aarch64-linux` and the output file names include `-aarch64`.
 
 ## Size
 
@@ -55,16 +61,23 @@ the full system or the main target closure.
 - The full live system closure from the full-system target.
 - The installed target toplevel and its `.drvPath`.
 - The latest-kernel target toplevel and its `.drvPath`.
-- GRUB, `grub2_efi` and `efibootmgr` for the BIOS boot path.
+- GRUB, `grub2_efi` and `efibootmgr` for the x86 boot paths; aarch64 carries
+  `efibootmgr` and uses the systemd-boot EFI path.
+- x86 microcode packages on `x86_64-linux` only.
 - `fish` and `glibcLocales` for the install-time choices.
+- The offline target closure matches the image architecture.
 
 The image does not include the full build-dependency closure. Including it pulls
 in sources, `-dev` and `-man` outputs and can add tens of GiB. Add a specific
 path only when a manual offline test reports it missing.
 
 The target hardware is generated at install time. The prebuilt target uses a
-generic hardware module. The package closure matches; the final toplevel and
-initrd are built locally from the offline store.
+generic hardware module with the target architecture's `nixpkgs.hostPlatform`.
+The package closure matches; the final toplevel and initrd are built locally
+from the offline store. Squashfs compression uses the x86 BCJ filter only on
+`x86_64-linux`; aarch64 uses the architecture-neutral xz settings. The generated
+preload path list is selected per system and the aarch64 image does not include
+the x86 preload list.
 
 ## Manual hardware matrix
 
@@ -74,8 +87,9 @@ initrd are built locally from the offline store.
 - Attended, BIOS, LUKS, network disconnected.
 - Unattended, EFI, ext4, custom and bundled, network disconnected.
 - Unattended, EFI, LUKS, custom and bundled, network disconnected.
-- Unattended, BIOS, ext4, custom and bundled, network disconnected.
-- Unattended, BIOS, LUKS, custom and bundled, network disconnected.
+- Unattended, BIOS, ext4, custom and bundled, network disconnected (x86_64 only).
+- Unattended, BIOS, LUKS, custom and bundled, network disconnected (x86_64 only).
+- Attended and unattended, EFI, `aarch64-linux`.
 
 For each case verify that the install completes, the installed system boots, the
 desktop starts, and `nixos-rebuild switch` works without network access.

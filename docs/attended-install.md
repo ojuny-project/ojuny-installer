@@ -10,8 +10,10 @@ This file records results for the three attended Calamares ISOs: main
 
 ## What the attended flow covers
 
-The Calamares sequence is: welcome, template, locale, keyboard, users, git
-origin, partition, summary, install, finished.
+The attended ISOs build for `x86_64-linux` and `aarch64-linux`.
+`aarch64-linux` is UEFI-only and uses systemd-boot; `x86_64-linux` keeps its
+UEFI and BIOS choices. The Calamares sequence is: welcome, template, locale,
+keyboard, users, git origin, partition, summary, install, finished.
 
 - The template page owns bundled versus custom, template URL, token, branch
   and the new user, hostname and hardware explanation. A custom install is the

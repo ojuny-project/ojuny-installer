@@ -11,28 +11,43 @@ if [ -n "$cores" ] && command -v taskset  && [ -z "${PRELOAD_TASKSET:-}" ]; then
 fi
 parallel="${cores:-8}"
 
-system="x86_64-linux"
+system="${TARGET_SYSTEM:-$(uname -m)-linux}"
+case "$system" in
+  x86_64-linux | aarch64-linux) ;;
+  *)
+    echo "offline-preload-frontier: unsupported target system: $system" >&2
+    exit 2
+    ;;
+esac
+if [ "$system" = "x86_64-linux" ]; then
+  preload_rel="nixos/preload-paths.txt"
+  iso_config="ojuny-iso-offline"
+else
+  preload_rel="nixos/preload-paths-${system}.txt"
+  iso_config="ojuny-iso-offline-aarch64"
+fi
+preload_file="$repo/$preload_rel"
 work="$(mktemp -d)"
 previous="$work/previous-paths.txt"
-cp "$repo/nixos/preload-paths.txt" "$previous"  || : >"$previous"
+cp "$preload_file" "$previous"  || : >"$previous"
 keep=0
 cleanup() {
   if [ "$keep" -ne 1 ]; then
-    cp "$previous" "$repo/nixos/preload-paths.txt"  || true
-    git -C "$repo" add nixos/preload-paths.txt  || true
+    cp "$previous" "$preload_file"  || true
+    git -C "$repo" add "$preload_rel"  || true
   fi
   rm -rf "$work"
 }
 trap cleanup EXIT
 
-: >"$repo/nixos/preload-paths.txt"
+: >"$preload_file"
 
 flake_ref="path:$repo"
 template="$(nix eval --impure --raw --expr "(builtins.getFlake \"$flake_ref\").inputs.ojuny-template.outPath")"
 prepare="$(nix build --no-link --print-out-paths --impure --expr "(builtins.getFlake \"$flake_ref\").inputs.ojuny-template.packages.$system.prepare-repo" | tail -1)"
-mapping="$(nix eval --raw ".#nixosConfigurations.ojuny-iso-offline.config.environment.etc.\"ojuny/flake-input-paths\".text")"
+mapping="$(nix eval --raw ".#nixosConfigurations.${iso_config}.config.environment.etc.\"ojuny/flake-input-paths\".text")"
 echo "collecting the current ISO store contents"
-nix eval --json ".#nixosConfigurations.ojuny-iso-offline.config.isoImage.storeContents" >"$work/baseline.json"
+nix eval --json ".#nixosConfigurations.${iso_config}.config.isoImage.storeContents" >"$work/baseline.json"
 
 prepare_fixture() {
   local root="$1" user="$2" host="$3" timezone="$4" locale="$5" keymap="$6"
@@ -65,7 +80,7 @@ write_hardware() {
     { lib, ... }:
     {
 $body
-      nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
+      nixpkgs.hostPlatform = lib.mkDefault "$system";
     };
 
   flake.modules.nixos.system-bootloader = {
@@ -235,8 +250,12 @@ if [ "$converged" -ne 1 ]; then
 fi
 
 echo "preloading ${#paths[@]} frontier paths"
-cp "$work/frontier.txt" "$repo/nixos/preload-paths.txt"
-git -C "$repo" add nixos/preload-paths.txt  || true
+cp "$work/frontier.txt" "$preload_file"
+git -C "$repo" add "$preload_rel"  || true
 keep=1
-echo "wrote $repo/nixos/preload-paths.txt with ${#paths[@]} paths"
-echo "now build the ISO with: nix build .#ojuny-iso-offline"
+echo "wrote $preload_file with ${#paths[@]} paths"
+if [ "$system" = "x86_64-linux" ]; then
+  echo "now build the ISO with: nix build .#ojuny-iso-offline"
+else
+  echo "now build the ISO with: nix build .#packages.${system}.ojuny-iso-offline"
+fi

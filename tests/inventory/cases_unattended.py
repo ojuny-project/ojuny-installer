@@ -1,6 +1,9 @@
 """Inventory cases for the unattended installer."""
 
-from support import main_module, source
+import tempfile
+from pathlib import Path
+
+from support import main_module, source, unattended_module
 
 CASES = []
 UNATTENDED = "nixos/unattended-install.py"
@@ -126,8 +129,8 @@ row("unattended.9.8", "no input during the countdown continues", lambda: unatten
 ))
 
 # INVENTORY: unattended.10.1
-row("unattended.10.1", "an explicit firmware setting is returned unchanged", lambda: unattended(
-    'if requested and requested != "auto":', "return requested",
+row("unattended.10.1", "an explicit firmware setting is selected", lambda: unattended(
+    'if requested and requested != "auto":', "firmware = requested",
 ))
 
 # INVENTORY: unattended.10.2
@@ -143,6 +146,18 @@ row("unattended.10.3", "auto resolves to bios without EFI", lambda: unattended(
 # INVENTORY: unattended.10.4
 row("unattended.10.4", "the resolved firmware is logged and used", lambda: unattended(
     'append_log("firmware={}"', "write_hardware(target, settings, home_mount)",
+))
+
+# INVENTORY: unattended.10.5
+row("unattended.10.5", "BIOS firmware is rejected on non-x86 systems", lambda: unattended(
+    "BIOS firmware is only supported on x86_64-linux",
+    'install_system() != "x86_64-linux"',
+))
+
+# INVENTORY: unattended.10.6
+row("unattended.10.6", "BIOS firmware is rejected when writing hardware on non-x86 systems", lambda: unattended(
+    'if firmware == "bios" and system != "x86_64-linux"',
+    "boot with UEFI on",
 ))
 
 # INVENTORY: unattended.11.1
@@ -393,8 +408,9 @@ row("unattended.18.5", "deploy-rs is enabled with mkDefault true", lambda: unatt
 ))
 
 # INVENTORY: unattended.18.6
-row("unattended.18.6", "hostPlatform defaults to x86_64-linux", lambda: unattended(
-    "nixpkgs.hostPlatform", "x86_64-linux",
+row("unattended.18.6", "hostPlatform uses the install system", lambda: unattended(
+    "nixpkgs.hostPlatform", "lib.mkDefault {host_platform}",
+    "host_platform=nix_string(system)", "def install_system",
 ))
 
 # INVENTORY: unattended.18.7
@@ -410,6 +426,11 @@ row("unattended.18.8", "encryption writes a LUKS cryptroot", lambda: unattended(
 # INVENTORY: unattended.18.9
 row("unattended.18.9", "the hardware file target search order", lambda: unattended(
     "system-hardware", "system-bootloader", "modules/00-hardware.nix", "ensure_imports",
+))
+
+# INVENTORY: unattended.18.10
+row("unattended.18.10", "the BIOS boot partition is x86-only", lambda: unattended(
+    "bios_boot_partition", 'if system == "x86_64-linux"', 'type = "EF02"',
 ))
 
 # INVENTORY: unattended.19.1
@@ -612,3 +633,56 @@ row("unattended.25.5", "a failure does not reboot the machine", lambda: unattend
 row("unattended.25.6", "the failure phase line", lambda: unattended(
     "installation failed, starting a shell on tty1",
 ))
+
+# INVENTORY: unattended.26.1
+row("unattended.26.1", "aarch64 firmware rejects BIOS and auto uses UEFI", lambda: _aarch64_firmware())
+
+
+def _aarch64_firmware():
+    module = unattended_module()
+    original_isdir = module.os.path.isdir
+    try:
+        module.install_system = lambda: "aarch64-linux"
+        module.os.path.isdir = lambda path: path == "/sys/firmware/efi"
+        assert module.resolve_firmware({"firmware": "auto"}) == "efi"
+        try:
+            module.resolve_firmware({"firmware": "bios"})
+        except RuntimeError as error:
+            assert "BIOS firmware is only supported on x86_64-linux" in str(error)
+        else:
+            raise AssertionError("BIOS was accepted on aarch64")
+        module.install_system = lambda: "x86_64-linux"
+        module.os.path.isdir = lambda path: False
+        assert module.resolve_firmware({"firmware": "auto"}) == "bios"
+        assert module.resolve_firmware({"firmware": "bios"}) == "bios"
+    finally:
+        module.os.path.isdir = original_isdir
+
+
+# INVENTORY: unattended.26.2
+row("unattended.26.2", "generated hardware follows the install architecture", lambda: _hardware_arch())
+
+
+def _hardware_arch():
+    module = unattended_module()
+    settings = {
+        "disk": "/dev/vda",
+        "firmware": "efi",
+        "swapSize": "0",
+        "encryption": {"enable": False},
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        module.install_system = lambda: "aarch64-linux"
+        module.write_hardware(root, settings)
+        text = (root / "modules" / "00-hardware.nix").read_text()
+        assert 'nixpkgs.hostPlatform = lib.mkDefault "aarch64-linux";' in text
+        assert 'type = "EF02"' not in text
+        assert "boot.loader.systemd-boot.enable = lib.mkForce true;" in text
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        module.install_system = lambda: "x86_64-linux"
+        module.write_hardware(root, settings)
+        text = (root / "modules" / "00-hardware.nix").read_text()
+        assert 'nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";' in text
+        assert 'type = "EF02"' in text

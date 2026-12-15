@@ -115,7 +115,12 @@ in
 
   isoImage.edition = lib.mkForce "installer";
   isoImage.volumeID = lib.mkForce "OJUNY_INSTALLER";
-  image.baseName = lib.mkForce "ojuny-installer";
+  image.baseName = lib.mkForce (
+    "ojuny-installer"
+    + lib.optionalString (
+      pkgs.stdenv.hostPlatform.system != "x86_64-linux"
+    ) "-${pkgs.stdenv.hostPlatform.system}"
+  );
   isoImage.storeContents = lib.mkAfter config.ojuny.prebuildPaths;
 
   desktop.ojuny.mango.execOnce = lib.mkForce [

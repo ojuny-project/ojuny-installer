@@ -27,7 +27,7 @@ Rectangle {
             Layout.fillWidth: true
             color: "#d3c6aa"
             wrapMode: Text.WordWrap
-            text: qsTr("The installer creates an EFI system partition mounted at /boot for the bootloader. On BIOS systems the bootloader is written to the disk instead. The default root filesystem is ext4; btrfs, xfs and f2fs are available.")
+            text: qsTr("The installer creates an EFI system partition mounted at /boot for the bootloader. On x86 BIOS systems the bootloader is written to the disk instead. The default root filesystem is ext4; btrfs, xfs and f2fs are available.")
         }
 
         Text {
