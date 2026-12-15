@@ -1658,6 +1658,9 @@ in
       };
       cfgAarch64 = name: self.nixosConfigurations."${name}-aarch64".config;
       aarch64Packages = name: self.nixosConfigurations."${name}-aarch64".pkgs;
+      isDerivation = p: builtins.isAttrs p && ((p.type or null) == "derivation");
+      allAarch64Drvs =
+        items: lib.all (p: (p.system or null) == "aarch64-linux") (builtins.filter isDerivation items);
       unattendedDisk = (cfgAarch64 "ojuny-unattended").environment.etc."ojuny/disk-config.nix".text;
       offlineContents = (cfgAarch64 "ojuny-iso-offline").isoImage.storeContents;
       unattendedOfflineContents = (cfgAarch64 "ojuny-unattended-offline").isoImage.storeContents;
@@ -1686,6 +1689,7 @@ in
     assert !(anyName "microcode" offlineContents);
     assert !(anyName "microcode" unattendedOfflineContents);
     assert !(anyName "grub" unattendedOfflineContents);
+    assert lib.all (name: allAarch64Drvs (cfgAarch64 name).isoImage.storeContents) aarch64Names;
     pass "aarch64-configs";
 
   light-nix-aarch64-packages =
@@ -1720,7 +1724,21 @@ in
     assert !(builtins.hasAttr "ojuny-image-persistent" self.packages.aarch64-linux);
     assert
       self.packages.aarch64-linux.ojuny-iso.outPath != self.packages.x86_64-linux.ojuny-iso.outPath;
+    assert lib.all (p: (p.system or null) == "aarch64-linux") (
+      builtins.attrValues self.packages.aarch64-linux
+    );
     pass "aarch64-packages";
+
+  light-nix-aarch64-template =
+    let
+      template = inputs.ojuny-template;
+      isDerivation = p: builtins.isAttrs p && ((p.type or null) == "derivation");
+      allAarch64 =
+        items: lib.all (p: (p.system or null) == "aarch64-linux") (builtins.filter isDerivation items);
+    in
+    assert allAarch64 (builtins.attrValues template.packages.aarch64-linux);
+    assert allAarch64 template.nixosConfigurations.ojuny-aarch64.config.environment.systemPackages;
+    pass "aarch64-template";
 
   light-nix-aarch64-hardware =
     assert has "flake.nix" "\"aarch64-linux\"";
