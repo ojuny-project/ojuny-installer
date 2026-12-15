@@ -135,8 +135,10 @@ uses the target disk, not the installer's RAM.
 
 The live ISO store is also a local substituter for the target build. Any path
 already present in the live store is copied into the target store instead of
-being built again. Signature checks are disabled for that local substituter;
-`cache.nixos.org` remains in the substituter list. The custom
+being built again. Signature checks are disabled for that local substituter.
+Online mode keeps `cache.nixos.org` in the substituter list; offline mode uses
+only the local store and overrides Nix `substitute` so offline detection does
+not disable substitution. The custom
 `nom-cache-discovery` fork is prebuilt with the other Ojuny packages, so the
 base template does not rebuild it on the target. In online custom mode the
 prebuild list is filtered against the evaluated target closure. Shared prebuilt

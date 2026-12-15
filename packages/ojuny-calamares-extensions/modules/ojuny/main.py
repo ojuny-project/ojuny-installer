@@ -358,6 +358,8 @@ def unobscure(value):
 
 def installer_substituters():
     local = "local?root=/"
+    if os.path.exists("/etc/ojuny/offline"):
+        return local
     if os.path.exists("/etc/ojuny/discovery"):
         cache = os.environ.get("NCD_ADDR", "http://127.0.0.1:5055")
         return "{} {}".format(local, cache)
@@ -2023,6 +2025,9 @@ def install():
                 root,
             ] + eval_args + [
                 "--option",
+                "substitute",
+                "true",
+                "--option",
                 "substituters",
                 installer_substituters(),
                 "--option",
@@ -2085,6 +2090,9 @@ def install():
         system_path,
         "--option",
         "fallback",
+        "true",
+        "--option",
+        "substitute",
         "true",
         "--option",
         "substituters",
