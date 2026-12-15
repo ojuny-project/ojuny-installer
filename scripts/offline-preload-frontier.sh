@@ -42,7 +42,7 @@ trap cleanup EXIT
 
 : >"$preload_file"
 
-flake_ref="path:$repo"
+flake_ref="git+file://$repo"
 template="$(nix eval --impure --raw --expr "(builtins.getFlake \"$flake_ref\").inputs.ojuny-template.outPath")"
 prepare="$(nix build --no-link --print-out-paths --impure --expr "(builtins.getFlake \"$flake_ref\").inputs.ojuny-template.packages.$system.prepare-repo" | tail -1)"
 mapping="$(nix eval --raw ".#nixosConfigurations.${iso_config}.config.environment.etc.\"ojuny/flake-input-paths\".text")"
