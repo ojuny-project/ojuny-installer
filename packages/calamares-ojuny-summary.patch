@@ -1,0 +1,119 @@
+--- a/src/modules/summary/SummaryPage.cpp
++++ b/src/modules/summary/SummaryPage.cpp
+@@ -16,13 +16,17 @@
+ #include "Branding.h"
++#include "GlobalStorage.h"
++#include "JobQueue.h"
+ #include "Settings.h"
+ #include "ViewManager.h"
+ 
+ #include "utils/Gui.h"
+ #include "utils/Logger.h"
+ #include "utils/QtCompat.h"
+ #include "utils/Retranslator.h"
+ #include "viewpages/ExecutionViewStep.h"
+ 
+ #include <QBoxLayout>
++#include <QCoreApplication>
+ #include <QLabel>
+ #include <QScrollArea>
++#include <QStringList>
+@@ -160,8 +160,98 @@
+         }
+ 
+         m_layout->addWidget( createTitleLabel( title, titleFont ) );
+         m_layout->addWidget( createStepWidget( text, widget, bodyPalette ) );
+     }
++    if ( auto* gs = Calamares::JobQueue::instance()->globalStorage() )
++    {
++        const auto value = [ gs ]( const char* key ) {
++            return gs->value( QString::fromLatin1( key ) ).toString();
++        };
++        const auto translated = []( const char* text ) {
++            return QCoreApplication::translate( "SummaryPage", text );
++        };
++        const auto repoName = []( const QString& url ) {
++            QString trimmed = url;
++            while ( trimmed.endsWith( QLatin1Char( '/' ) ) )
++            {
++                trimmed.chop( 1 );
++            }
++            QString name = trimmed.mid( trimmed.lastIndexOf( QLatin1Char( '/' ) ) + 1 );
++            const auto colon = name.lastIndexOf( QLatin1Char( ':' ) );
++            if ( colon >= 0 )
++            {
++                name = name.mid( colon + 1 );
++            }
++            if ( name.endsWith( QStringLiteral( ".git" ) ) )
++            {
++                name.chop( 4 );
++            }
++            return name;
++        };
++
++        const QString username = value( "username" );
++        const QString fullname = value( "fullname" );
++        const QString account = username.isEmpty()
++            ? ( fullname.isEmpty() ? translated( "not set" ) : fullname )
++            : username;
++        const QString host = value( "hostname" );
++        const QString hostname = host.isEmpty() ? translated( "not set" ) : host;
++        const QString bootloader = value( "firmwareType" ) != QLatin1String( "bios" )
++            ? translated( "systemd-boot on the EFI system partition" )
++            : translated( "GRUB on the selected disk" );
++
++        const QString homeMode = value( "ojuny_home_mode" );
++        const bool homeEncrypted = gs->value( QStringLiteral( "ojuny_home_encrypt" ) ).toBool();
++        QString home;
++        if ( homeMode.isEmpty() || homeMode == QLatin1String( "none" ) )
++        {
++            home = translated( "No separate home drive" );
++        }
++        else if ( homeMode == QLatin1String( "existing" ) )
++        {
++            const QString partition = value( "ojuny_home_partition" );
++            home = translated( "Existing partition %1" )
++                       .arg( partition.isEmpty() ? translated( "not set" ) : partition )
++                + ( homeEncrypted ? translated( " (LUKS)" ) : QString() );
++        }
++        else
++        {
++            const QString device = value( "ojuny_home_device" );
++            const QString filesystem = value( "ojuny_home_filesystem" ).isEmpty()
++                ? QStringLiteral( "ext4" )
++                : value( "ojuny_home_filesystem" );
++            home = translated( "Reformat %1 (%2%3)" )
++                       .arg( device.isEmpty() ? translated( "not set" ) : device )
++                       .arg( filesystem )
++                       .arg( homeEncrypted ? QStringLiteral( ", LUKS" ) : QString() );
++        }
++
++        const bool customTemplate = value( "ojuny_template_mode" ) == QLatin1String( "custom" );
++        const QString customName = repoName( value( "ojuny_template_url" ) );
++        const QString templateLine = customTemplate
++            ? ( customName.isEmpty() ? translated( "custom repository" ) : customName )
++            : translated( "Bundled Ojuny template" );
++        const QString originName = repoName( value( "ojuny_origin_url" ) );
++        const QString repositoryLine = customTemplate
++            ? templateLine
++            : ( originName.isEmpty() ? translated( "No origin, configuration stays local" ) : originName );
++
++        QStringList lines;
++        lines << translated( "Account: %1" ).arg( account.toHtmlEscaped() );
++        lines << translated( "Hostname: %1" ).arg( hostname.toHtmlEscaped() );
++        lines << translated( "Bootloader: %1" ).arg( bootloader.toHtmlEscaped() );
++        lines << translated( "Home: %1" ).arg( home.toHtmlEscaped() );
++        lines << translated( "Template: %1" ).arg( templateLine.toHtmlEscaped() );
++        lines << translated( "Repository: %1" ).arg( repositoryLine.toHtmlEscaped() );
++
++        if ( rowCount > 0 )
++        {
++            m_layout->addSpacing( SECTION_SPACING );
++        }
++        m_layout->addWidget( createTitleLabel( tr( "Ojuny configuration" ), titleFont ) );
++        m_layout->addWidget(
++            createStepWidget( lines.join( QStringLiteral( "<br/>" ) ), nullptr, bodyPalette ) );
++    }
+     m_layout->addStretch();
+ 
+     m_scrollArea->setWidget( m_contentWidget );

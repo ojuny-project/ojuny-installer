@@ -203,6 +203,7 @@
                 ./packages/calamares-partition-note.patch
                 ./packages/calamares-ojuny-esp.patch
                 ./packages/calamares-ojuny-home.patch
+                ./packages/calamares-ojuny-summary.patch
               ];
           });
 
@@ -464,19 +465,24 @@
                   grep -q 'notesqml@template' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   grep -q 'notesqml@origin' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   grep -q 'notesqml@home' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
-                  grep -q 'notesqml@summary-notes' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
+                  grep -q '^  - summary$' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
+                  if grep -q 'notesqml@summary' ${ojuny-calamares-extensions}/etc/calamares/settings.conf; then
+                    echo "the deprecated notes-summary page must not be used"
+                    exit 1
+                  fi
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/template.qml
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/origin.qml
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
                   test -f ${ojuny-calamares-extensions}/etc/calamares/modules/home.conf
-                  test -f ${ojuny-calamares-extensions}/etc/calamares/modules/notes-summary.conf
                   grep -q 'ojuny_home_mode' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
                   grep -q 'ojuny_home_devices' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
-                  grep -q 'ojuny_home_device' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/notes-summary.qml
                   test -f ${./packages/calamares-partition-note.patch}
                   test -f ${./packages/calamares-ojuny-esp.patch}
                   test -f ${./packages/calamares-ojuny-home.patch}
                   grep -q 'ojuny_home_devices' ${./packages/calamares-ojuny-home.patch}
+                  test -f ${./packages/calamares-ojuny-summary.patch}
+                  grep -q 'ojuny_home_mode' ${./packages/calamares-ojuny-summary.patch}
+                  grep -q 'Ojuny configuration' ${./packages/calamares-ojuny-summary.patch}
                   grep -q 'rootFirstSector' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'KPM_PARTITION_FLAG_ESP' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'src/modules/partition/core/PartitionActions.cpp' ${./packages/calamares-ojuny-esp.patch}

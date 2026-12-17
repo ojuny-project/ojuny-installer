@@ -26,9 +26,10 @@ keyboard, users, git origin, partition, summary, install, finished.
   bash.
 - The git origin page owns git init, origin URL, token, the credential-helper
   note, the commit author and the no-origin choice.
-- The summary page only recaps the account, hostname, bootloader, disk, home
-  drive, and the selected template and repository by name. It does not edit
-  them.
+- The summary page is Calamares's standard summary, extended with an Ojuny
+  configuration section. It recaps the account, hostname, bootloader, home
+  drive, and the selected template and repository by name, alongside the
+  standard location, keyboard and partition sections. It does not edit them.
 - The installer scans the internal drives during install. It enables the
   optional rEFInd multiboot helper when another internal ESP or operating
   system would not be visible to systemd-boot. The supported Windows layout

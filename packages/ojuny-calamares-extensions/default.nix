@@ -31,7 +31,6 @@ stdenvNoCC.mkDerivation {
     cp config/modules/template.conf $out/etc/calamares/modules/template.conf
     cp config/modules/origin.conf $out/etc/calamares/modules/origin.conf
     cp config/modules/home.conf $out/etc/calamares/modules/home.conf
-    cp config/modules/notes-summary.conf $out/etc/calamares/modules/notes-summary.conf
     cp config/modules/users.conf $out/etc/calamares/modules/users.conf
     cp config/modules/welcome.conf $out/etc/calamares/modules/welcome.conf
     ${lib.optionalString offline ''

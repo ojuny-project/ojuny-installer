@@ -30,6 +30,7 @@ let
         ../packages/calamares-partition-note.patch
         ../packages/calamares-ojuny-esp.patch
         ../packages/calamares-ojuny-home.patch
+        ../packages/calamares-ojuny-summary.patch
         ../packages/calamares-status-message.patch
       ];
   });

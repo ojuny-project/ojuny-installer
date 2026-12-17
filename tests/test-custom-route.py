@@ -89,7 +89,14 @@ def main():
     require(main, "ojuny_home_mode", "main.py", errors)
     require(main, "normalize_home", "main.py", errors)
     require(settings_conf, "notesqml@home", "settings.conf", errors)
-    require(settings_conf, "notesqml@summary-notes", "settings.conf", errors)
+    require(settings_conf, "  - summary\n", "settings.conf", errors)
+    reject(settings_conf, "notesqml@summary", "settings.conf", errors)
+    summary_patch = read(
+        root, "packages/calamares-ojuny-summary.patch"
+    )
+    require(summary_patch, "ojuny_home_mode", "calamares-ojuny-summary.patch", errors)
+    require(summary_patch, "Ojuny configuration", "calamares-ojuny-summary.patch", errors)
+    require(summary_patch, "ojuny_template_mode", "calamares-ojuny-summary.patch", errors)
     require(home_qml, "ojuny_home_mode", "home.qml", errors)
     require(home_qml, "ojuny_home_devices", "home.qml", errors)
     require(home_qml, "ojuny_home_partition", "home.qml", errors)

@@ -80,6 +80,7 @@ write_hardware() {
     { lib, ... }:
     {
 $body
+      ojuny.network.deploy-rs.enable = lib.mkDefault true;
       nixpkgs.hostPlatform = lib.mkDefault "$system";
     };
 
