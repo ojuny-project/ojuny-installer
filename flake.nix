@@ -464,12 +464,15 @@
                   grep -q 'notesqml@template' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   grep -q 'notesqml@origin' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   grep -q 'notesqml@home' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
+                  grep -q 'notesqml@summary-notes' ${ojuny-calamares-extensions}/etc/calamares/settings.conf
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/template.qml
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/origin.qml
                   test -f ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
                   test -f ${ojuny-calamares-extensions}/etc/calamares/modules/home.conf
+                  test -f ${ojuny-calamares-extensions}/etc/calamares/modules/notes-summary.conf
                   grep -q 'ojuny_home_mode' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
                   grep -q 'ojuny_home_devices' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/home.qml
+                  grep -q 'ojuny_home_device' ${ojuny-calamares-extensions}/share/calamares/branding/ojuny/notes-summary.qml
                   test -f ${./packages/calamares-partition-note.patch}
                   test -f ${./packages/calamares-ojuny-esp.patch}
                   test -f ${./packages/calamares-ojuny-home.patch}

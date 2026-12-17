@@ -89,6 +89,7 @@ def main():
     require(main, "ojuny_home_mode", "main.py", errors)
     require(main, "normalize_home", "main.py", errors)
     require(settings_conf, "notesqml@home", "settings.conf", errors)
+    require(settings_conf, "notesqml@summary-notes", "settings.conf", errors)
     require(home_qml, "ojuny_home_mode", "home.qml", errors)
     require(home_qml, "ojuny_home_devices", "home.qml", errors)
     require(home_qml, "ojuny_home_partition", "home.qml", errors)
