@@ -20,14 +20,6 @@ let
     iso = "${(cfg "ojuny-unattended-offline").system.build.isoImage}/iso/${(cfg "ojuny-unattended-offline").image.fileName}";
   };
 
-  persistent16 = self.nixosConfigurations.ojuny-image-persistent.extendModules {
-    modules = [
-      {
-        disko.devices.disk.main.imageSize = lib.mkForce "16G";
-      }
-    ];
-  };
-
   pass = name: pkgs.runCommand name { } "touch $out";
 in
 {
@@ -148,25 +140,6 @@ in
         touch $out
       '';
 
-  # INVENTORY: persistent.2.5
-  heavy-persistent-2-5 =
-    pkgs.runCommand "heavy-persistent-2-5"
-      {
-        nativeBuildInputs = [ pkgs.coreutils ];
-      }
-      ''
-        export HOME=$TMPDIR
-        image_script=${persistent16.config.system.build.diskoImagesScript}
-        if [ -d "$image_script" ]; then
-          image_script="$image_script/bin/ojuny-disko-images"
-        fi
-        "$image_script"
-        size=$(stat -c %s "$PWD/ojuny-persistent.raw")
-        test "$size" -ge 16000000000
-        test "$size" -le 17500000000
-        touch $out
-      '';
-
   # INVENTORY: tests.3.5
   heavy-tests-3-5 =
     pkgs.runCommand "heavy-tests-3-5"
@@ -198,9 +171,6 @@ in
         touch $out
       ''
   );
-}
-// import ./persistent.nix {
-  inherit pkgs self inputs;
 }
 // import ./reproducibility.nix {
   inherit pkgs self inputs;

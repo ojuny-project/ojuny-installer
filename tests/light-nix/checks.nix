@@ -118,7 +118,6 @@ in
   light-nix-flake-2-1 =
     assert
       builtins.attrNames self.nixosConfigurations == [
-        "ojuny-image-persistent"
         "ojuny-iso"
         "ojuny-iso-aarch64"
         "ojuny-iso-discovery"
@@ -142,7 +141,6 @@ in
       "ojuny-unattended"
       "ojuny-unattended-discovery"
       "ojuny-iso-offline"
-      "ojuny-image-persistent"
       "ojuny-unattended-offline"
       "ojuny-iso-aarch64"
       "ojuny-iso-discovery-aarch64"
@@ -189,7 +187,6 @@ in
           "unattended-iso-discovery"
           "unattended-iso-offline"
         ]
-        ++ lib.optional (system == "x86_64-linux") "ojuny-image-persistent"
       );
     pass "flake-3-1";
 
@@ -202,20 +199,6 @@ in
     assert pkg "unattended-iso-discovery" == (cfg "ojuny-unattended-discovery").system.build.isoImage;
     assert pkg "unattended-iso-offline" == (cfg "ojuny-unattended-offline").system.build.isoImage;
     pass "flake-3-3";
-
-  # INVENTORY: flake.3.4
-  light-nix-flake-3-4 =
-    if system == "x86_64-linux" then
-      (
-        assert
-          pkg "ojuny-image-persistent" == (cfg "ojuny-image-persistent").system.build.diskoImagesScript;
-        pass "flake-3-4"
-      )
-    else
-      (
-        assert !(builtins.hasAttr "ojuny-image-persistent" self.packages.${system});
-        pass "flake-3-4"
-      );
 
   # INVENTORY: flake.3.5
   light-nix-flake-3-5 =
@@ -242,7 +225,6 @@ in
           "make-unattended-iso"
           "update-preload-frontier"
         ]
-        ++ lib.optional (system == "x86_64-linux") "make-persistent-image"
       );
     pass "flake-4-1";
 
@@ -262,14 +244,6 @@ in
     assert has "flake.nix" "pkgs.nix";
     assert has "flake.nix" "pkgs.python3";
     pass "flake-4-3";
-
-  # INVENTORY: flake.4.4
-  light-nix-flake-4-4 =
-    assert has "flake.nix" "export OJUNY_DISKO_IMAGE_SCRIPT=";
-    assert has "flake.nix" "pkgs.coreutils";
-    assert has "flake.nix" "pkgs.nix";
-    assert has "flake.nix" "pkgs.qemu";
-    pass "flake-4-4";
 
   # INVENTORY: flake.4.6
   light-nix-flake-4-6 =
@@ -1479,166 +1453,6 @@ in
     ];
     pass "offline-11-4";
 
-  # INVENTORY: persistent.2.1
-  light-nix-persistent-2-1 =
-    let
-      disk = (cfg "ojuny-image-persistent").disko.devices.disk.main;
-    in
-    assert disk.device == "/dev/vda";
-    assert disk.imageSize == "32G";
-    assert disk.imageName == "ojuny-persistent";
-    pass "persistent-2-1";
-
-  # INVENTORY: persistent.2.2
-  light-nix-persistent-2-2 =
-    let
-      parts = (cfg "ojuny-image-persistent").disko.devices.disk.main.content.partitions;
-    in
-    assert parts.boot.size == "1M";
-    assert parts.boot.type == "EF02";
-    assert parts.ESP.size == "4G";
-    assert parts.ESP.type == "EF00";
-    assert parts.ESP.content.mountpoint == "/boot";
-    assert lib.elem "umask=0077" parts.ESP.content.mountOptions;
-    assert lib.elem "ojuny-boot" parts.ESP.content.extraArgs;
-    assert parts.root.size == "100%";
-    pass "persistent-2-2";
-
-  # INVENTORY: persistent.2.3
-  light-nix-persistent-2-3 =
-    let
-      root = (cfg "ojuny-image-persistent").disko.devices.disk.main.content.partitions.root.content;
-    in
-    assert root.format == "ext4";
-    assert root.mountpoint == "/";
-    assert lib.elem "ojuny-persist" root.extraArgs;
-    pass "persistent-2-3";
-
-  # INVENTORY: persistent.2.4
-  light-nix-persistent-2-4 =
-    assert lib.all
-      (module: lib.elem module (cfg "ojuny-image-persistent").boot.initrd.availableKernelModules)
-      [
-        "ahci"
-        "dm_mod"
-        "hid_generic"
-        "nvme"
-        "sd_mod"
-        "sr_mod"
-        "usb_storage"
-        "usbhid"
-        "xhci_pci"
-      ];
-    pass "persistent-2-4";
-
-  # INVENTORY: persistent.2.6
-  light-nix-persistent-2-6 =
-    assert has "flake.nix" "disko = {";
-    assert has "nixos/persistent.nix" "inputs.disko.nixosModules.disko";
-    pass "persistent-2-6";
-
-  # INVENTORY: persistent.3.1
-  light-nix-persistent-3-1 =
-    let
-      root = (cfg "ojuny-image-persistent").fileSystems."/";
-    in
-    assert root.device == "tmpfs";
-    assert root.fsType == "tmpfs";
-    assert lib.elem "mode=755" root.options;
-    assert lib.elem "size=4G" root.options;
-    pass "persistent-3-1";
-
-  # INVENTORY: persistent.3.2
-  light-nix-persistent-3-2 =
-    let
-      persist = (cfg "ojuny-image-persistent").fileSystems."/persist";
-    in
-    assert persist.fsType == "ext4";
-    assert persist.device == "/dev/disk/by-label/ojuny-persist";
-    assert persist.neededForBoot == true;
-    pass "persistent-3-2";
-
-  # INVENTORY: persistent.3.3
-  light-nix-persistent-3-3 =
-    let
-      store = (cfg "ojuny-image-persistent").fileSystems."/nix/.rw-store";
-    in
-    assert store.fsType == "tmpfs";
-    assert store.neededForBoot == true;
-    assert lib.elem "mode=0755" store.options;
-    pass "persistent-3-3";
-
-  # INVENTORY: persistent.3.4
-  light-nix-persistent-3-4 =
-    let
-      store = (cfg "ojuny-image-persistent").fileSystems."/nix/store";
-    in
-    assert store.overlay.lowerdir == [ "/persist/nix/store" ];
-    assert store.overlay.upperdir == "/nix/.rw-store/store";
-    assert store.overlay.workdir == "/nix/.rw-store/work";
-    assert lib.elem "/persist" store.depends;
-    assert lib.elem "/nix/.rw-store" store.depends;
-    pass "persistent-3-4";
-
-  # INVENTORY: persistent.3.5
-  light-nix-persistent-3-5 =
-    assert has "nixos/persistent.nix" "hideMounts = true;";
-    assert has "nixos/persistent.nix" ''"/home"'';
-    assert has "nixos/persistent.nix" ''"/var/lib/nixos"'';
-    pass "persistent-3-5";
-
-  # INVENTORY: persistent.4.1
-  light-nix-persistent-4-1 =
-    let
-      loader = (cfg "ojuny-image-persistent").boot.loader;
-    in
-    assert loader."systemd-boot".enable == false;
-    assert loader.grub.enable == true;
-    assert loader.grub.efiSupport == true;
-    assert loader.grub.efiInstallAsRemovable == true;
-    pass "persistent-4-1";
-
-  # INVENTORY: persistent.4.2
-  light-nix-persistent-4-2 =
-    assert (cfg "ojuny-image-persistent").boot.loader.grub.devices == [ "/dev/vda" ];
-    pass "persistent-4-2";
-
-  # INVENTORY: persistent.4.3
-  light-nix-persistent-4-3 =
-    assert (cfg "ojuny-image-persistent").boot.loader.efi.canTouchEfiVariables == false;
-    pass "persistent-4-3";
-
-  # INVENTORY: persistent.5.1
-  light-nix-persistent-5-1 =
-    assert (cfg "ojuny-image-persistent").networking.hostName == "ojuny";
-    assert (cfg "ojuny-image-persistent").system.stateVersion == "26.11";
-    pass "persistent-5-1";
-
-  # INVENTORY: persistent.5.2
-  light-nix-persistent-5-2 =
-    assert (cfg "ojuny-image-persistent").services.displayManager.autoLogin.enable == true;
-    assert (cfg "ojuny-image-persistent").services.displayManager.autoLogin.user == "user";
-    pass "persistent-5-2";
-
-  # INVENTORY: persistent.5.3
-  light-nix-persistent-5-3 =
-    assert (cfg "ojuny-image-persistent").ojuny.gpu == "none";
-    assert (cfg "ojuny-image-persistent").ojuny.patches == true;
-    assert (cfg "ojuny-image-persistent").boot.plymouth.enable == false;
-    pass "persistent-5-3";
-
-  # INVENTORY: persistent.5.4
-  light-nix-persistent-5-4 =
-    assert anyName "disko" (cfg "ojuny-image-persistent").environment.systemPackages;
-    assert anyName "git" (cfg "ojuny-image-persistent").environment.systemPackages;
-    pass "persistent-5-4";
-
-  # INVENTORY: persistent.5.5
-  light-nix-persistent-5-5 =
-    assert
-      self.nixosConfigurations.ojuny-image-persistent.pkgs.stdenv.hostPlatform.system == "x86_64-linux";
-    pass "persistent-5-5";
-
   light-nix-aarch64-configs =
     let
       aarch64Names = [
@@ -1722,7 +1536,6 @@ in
       self.packages.x86_64-linux.${package}
       == self.nixosConfigurations.${x86Pairs.${package}}.config.system.build.isoImage
     ) (builtins.attrNames x86Pairs);
-    assert !(builtins.hasAttr "ojuny-image-persistent" self.packages.aarch64-linux);
     assert
       self.packages.aarch64-linux.ojuny-iso.outPath != self.packages.x86_64-linux.ojuny-iso.outPath;
     assert lib.all (p: (p.system or null) == "aarch64-linux") (

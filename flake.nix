@@ -112,12 +112,6 @@
             modules = [ ./nixos/discovery-unattended.nix ];
           };
 
-          persistent = lib.nixosSystem {
-            inherit system;
-            specialArgs = { inherit inputs; };
-            modules = [ ./nixos/persistent.nix ];
-          };
-
           fullIso = lib.nixosSystem {
             inherit system;
             specialArgs = {
@@ -144,7 +138,6 @@
             discoveryIso
             unattended
             discoveryUnattended
-            persistent
             fullTarget
             fullTargetLatest
             fullIso
@@ -166,7 +159,6 @@
             discoveryIso
             unattended
             discoveryUnattended
-            persistent
             fullTarget
             fullTargetLatest
             fullIso
@@ -226,29 +218,6 @@
             '';
           };
 
-          persistentPackages = lib.optionalAttrs (system == "x86_64-linux") {
-            ojuny-image-persistent = persistent.config.system.build.diskoImagesScript;
-          };
-
-          persistentApps = lib.optionalAttrs (system == "x86_64-linux") {
-            make-persistent-image = {
-              type = "app";
-              program = "${
-                pkgs.writeShellApplication {
-                  name = "make-persistent-image";
-                  runtimeInputs = [
-                    pkgs.coreutils
-                    pkgs.nix
-                    pkgs.qemu
-                  ];
-                  text = ''
-                    export OJUNY_DISKO_IMAGE_SCRIPT="${persistent.config.system.build.diskoImagesScript}"
-                    ${builtins.readFile ./scripts/make-persistent-image.sh}
-                  '';
-                }
-              }/bin/make-persistent-image";
-            };
-          };
         in
         {
           formatter = pkgs.nixfmt;
@@ -262,8 +231,7 @@
             unattended-iso-discovery = discoveryUnattended.config.system.build.isoImage;
             ojuny-iso-offline = fullIso.config.system.build.isoImage;
             unattended-iso-offline = fullUnattended.config.system.build.isoImage;
-          }
-          // persistentPackages;
+          };
 
           apps = {
             make-unattended-iso = {
@@ -332,8 +300,7 @@
               type = "app";
               program = "${install-report}/bin/install-report";
             };
-          }
-          // persistentApps;
+          };
 
           devShells.default = pkgs.mkShell {
             packages = with pkgs; [
@@ -631,7 +598,6 @@
         ojuny-unattended = configsBySystem.x86_64-linux.unattended;
         ojuny-unattended-discovery = configsBySystem.x86_64-linux.discoveryUnattended;
         ojuny-iso-offline = configsBySystem.x86_64-linux.fullIso;
-        ojuny-image-persistent = configsBySystem.x86_64-linux.persistent;
         ojuny-unattended-offline = configsBySystem.x86_64-linux.fullUnattended;
 
         ojuny-iso-aarch64 = configsBySystem.aarch64-linux.iso;

@@ -33,19 +33,13 @@ nix build .#packages.aarch64-linux.ojuny-iso-offline
 nix build .#packages.aarch64-linux.unattended-iso-offline
 ```
 
-The `x86_64-linux` configuration names keep their existing names; the aarch64 counterparts add the `-aarch64` suffix, for example `ojuny-iso-aarch64` and `ojuny-unattended-offline-aarch64`. Aarch64 artifact base names include `-aarch64-linux` and the output file names include `-aarch64`, while the x86 output names stay unchanged. The six ISOs are separate per-architecture images, not a combined multi-architecture image. The deprecated `ojuny-image-persistent` target stays `x86_64-linux` only.
+The `x86_64-linux` configuration names keep their existing names; the aarch64 counterparts add the `-aarch64` suffix, for example `ojuny-iso-aarch64` and `ojuny-unattended-offline-aarch64`. Aarch64 artifact base names include `-aarch64-linux` and the output file names include `-aarch64`, while the x86 output names stay unchanged. The six ISOs are separate per-architecture images, not a combined multi-architecture image.
 
 Images land in `result/iso/*.iso`; offline images carry the full system runtime closure. Build the unattended image with the settings wrapper. The target system defaults to the host; pass `--system aarch64-linux` to build an aarch64 ISO from an `x86_64-linux` host:
 
 ```sh
 nix run github:ojuny-project/ojuny-installer#make-unattended-iso
 nix run github:ojuny-project/ojuny-installer#make-unattended-iso -- --system aarch64-linux --online
-```
-
-Build the persistent image (deprecated, use `ojuny-liveimg` for image creation):
-
-```sh
-nix run .#make-persistent-image
 ```
 
 ## Run in QEMU
@@ -96,7 +90,7 @@ Use `-enable-kvm -cpu host` instead of `-cpu max` on a native `aarch64-linux` ho
 
 ## Write to USB
 
-Write the ISO with Etcher or Rufus. For the raw persistent image, [docs/persistent-image.md](docs/persistent-image.md) gives the DD command and the Ventoy steps.
+Write the ISO with Etcher or Rufus. For a persistent USB image use `ojuny-liveimg`.
 
 ## Install paths
 
@@ -161,17 +155,15 @@ ships one.
   before release.
 - Offline images cover the default full system; unusual hardware, out-of-tree drivers and optional patches still need network.
 - Ten prebuilt applications dominate build time.
-- `remote-setup.sh`, `remote-install.sh`, `prepare-remote-repository.sh` and
-  `make-persistent-image` are deprecated, together with the matching flake
-  apps. Use nix-connect for remote deployment and `ojuny-liveimg` for image
-  creation.
+- `remote-setup.sh`, `remote-install.sh` and `prepare-remote-repository.sh` are
+  deprecated, together with the matching flake apps. Use nix-connect for remote
+  deployment and `ojuny-liveimg` for image creation.
 
 ## Documentation
 
 - [Attended install tests](docs/attended-install.md): the attended flow and pending runs.
 - [Unattended install ISO](docs/unattended-install.md): each variant and the install flow.
 - [Offline install ISOs](docs/offline-install.md): store contents and size limit.
-- [Persistent image](docs/persistent-image.md): deprecated; use `ojuny-liveimg`.
 - [Remote deployment](docs/remote-deployment.md): deprecated; use nix-connect.
 
 ## Contributing
