@@ -116,6 +116,8 @@ def main():
     require(main, '("zsh", "fish")', "main.py", errors)
     reject(main, '("zsh", "bash", "fish")', "main.py", errors)
     require(main, 'shell != "bash"', "main.py", errors)
+    require(main, 'detect_shell(staging, shell or "bash")', "main.py", errors)
+    require(main, '"rebuild_command": "sudo ojuny rebuild"', "main.py", errors)
     require(main, "build_limits(", "main.py", errors)
     require(main, '"max-jobs"', "main.py", errors)
     require(main, '"cores"', "main.py", errors)

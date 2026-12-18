@@ -540,8 +540,8 @@ row("unattended.22.5", "the GUI config is written before the chown", lambda: una
 ))
 
 # INVENTORY: unattended.22.6
-row("unattended.22.6", "the rebuild command names the runtime flake and host", lambda: unattended(
-    "nixos-rebuild switch --flake", "runtime",
+row("unattended.22.6", "the rebuild command uses sudo ojuny rebuild", lambda: unattended(
+    '"rebuild_command"', "sudo ojuny rebuild",
 ))
 
 # INVENTORY: unattended.23.1

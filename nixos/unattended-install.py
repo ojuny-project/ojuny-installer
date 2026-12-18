@@ -1140,9 +1140,7 @@ def write_gui_config(home, flake, host, shell):
     payload = {
         "flake_path": flake,
         "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
-        "rebuild_command": 'sudo echo "starting rebuild"; sudo nixos-rebuild switch --flake {}#{} |& nom; echo "finished build, press any button to close the window"; read -n 1'.format(
-            flake, host
-        ),
+        "rebuild_command": "sudo ojuny rebuild",
         "reload_dms_on_rebuild": True,
     }
     with open(os.path.join(config_dir, "config.json"), "w") as handle:

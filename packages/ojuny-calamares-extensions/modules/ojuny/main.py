@@ -598,6 +598,24 @@ def uses_home_manager(clone):
         return False
 
 
+def detect_shell(clone, fallback="bash"):
+    paths = flake_structure.find_modules(clone, "users")
+    if not paths:
+        return fallback
+    try:
+        with open(paths[0]) as handle:
+            text = handle.read()
+    except OSError:
+        return fallback
+    match = re.search(r"shell\s*=\s*pkgs\.([A-Za-z0-9_-]+)\s*;", text)
+    if not match:
+        return "bash"
+    shell = match.group(1)
+    if shell in ("bash", "bash-interactive"):
+        return "bash"
+    return shell
+
+
 def user_module(username, fullname, hashed_password, shell, version, home_manager):
     home_import = (
         " inputs.home-manager.nixosModules.home-manager" if home_manager else ""
@@ -1308,9 +1326,7 @@ def write_gui_config(home, clone, host, shell):
     payload = {
         "flake_path": clone,
         "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
-        "rebuild_command": 'sudo echo "starting rebuild"; sudo nixos-rebuild switch --flake {}#{} |& nom; echo "finished build, press any button to close the window"; read -n 1'.format(
-            clone, host
-        ),
+        "rebuild_command": "sudo ojuny rebuild",
         "reload_dms_on_rebuild": True,
     }
     write_file(config_path, json.dumps(payload, indent=2) + "\n")
@@ -1838,6 +1854,7 @@ def install():
             )
             note_step("preparing template host", 0.14)
 
+    gui_shell = detect_shell(staging, shell or "bash")
     ensure_hardware_imports(staging)
     sanitize_hardware_module(staging)
     run_step(
@@ -2202,7 +2219,7 @@ def install():
     run_command([cmd("pkexec"), cmd("chown"), "1000:100", repos_dir])
     run_command([cmd("pkexec"), cmd("chown"), "-R", "1000:100", clone])
     run_command([cmd("pkexec"), cmd("chown"), "1000:100", home])
-    write_gui_config(home, runtime_clone, hostname, shell)
+    write_gui_config(home, runtime_clone, hostname, gui_shell)
     if os.path.exists(credential_path):
         run_command([cmd("pkexec"), cmd("chown"), "1000:100", credential_path])
         run_command([cmd("pkexec"), cmd("chmod"), "600", credential_path])

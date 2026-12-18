@@ -636,13 +636,13 @@ row("calamares.28.2", "flake_path is the runtime clone", lambda: main_source(
 ))
 
 # INVENTORY: calamares.28.3
-row("calamares.28.3", "the terminal command uses ghostty", lambda: main_source(
-    "ghostty", "-e",
+row("calamares.28.3", "the terminal command uses ghostty and the installed shell", lambda: main_source(
+    "ghostty", "-e", "detect_shell",
 ))
 
 # INVENTORY: calamares.28.4
-row("calamares.28.4", "the rebuild command uses nixos-rebuild and nom", lambda: main_source(
-    "nixos-rebuild switch", "nom", "read -n 1",
+row("calamares.28.4", "the rebuild command uses sudo ojuny rebuild", lambda: main_source(
+    '"rebuild_command"', "sudo ojuny rebuild",
 ))
 
 # INVENTORY: calamares.28.5
