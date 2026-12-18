@@ -196,6 +196,7 @@
                 ./packages/calamares-ojuny-esp.patch
                 ./packages/calamares-ojuny-home.patch
                 ./packages/calamares-ojuny-summary.patch
+                ./packages/calamares-ojuny-summary-window.patch
               ];
           });
 
@@ -450,6 +451,8 @@
                   test -f ${./packages/calamares-ojuny-summary.patch}
                   grep -q 'ojuny_home_mode' ${./packages/calamares-ojuny-summary.patch}
                   grep -q 'Ojuny configuration' ${./packages/calamares-ojuny-summary.patch}
+                  test -f ${./packages/calamares-ojuny-summary-window.patch}
+                  grep -q 'Q_UNUSED( parent )' ${./packages/calamares-ojuny-summary-window.patch}
                   grep -q 'rootFirstSector' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'KPM_PARTITION_FLAG_ESP' ${./packages/calamares-ojuny-esp.patch}
                   grep -q 'src/modules/partition/core/PartitionActions.cpp' ${./packages/calamares-ojuny-esp.patch}

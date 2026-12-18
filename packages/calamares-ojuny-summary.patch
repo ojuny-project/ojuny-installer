@@ -18,29 +18,7 @@
  #include <QLabel>
  #include <QScrollArea>
 +#include <QStringList>
-@@ -104,21 +108,5 @@
-     return w;
- }
- 
--static void
--ensureSize( QWidget* parent, QScrollArea* container, Calamares::ViewStep* viewstep )
--{
--    auto summarySize = container->widget()->sizeHint();
--    if ( summarySize.height() > container->size().height() )
--    {
--        auto enlarge = 2 + summarySize.height() - container->size().height();
--        auto widgetSize = parent->size();
--        widgetSize.setHeight( widgetSize.height() + enlarge );
--
--        cDebug() << "Summary widget is larger than viewport, enlarge by" << enlarge << "to" << widgetSize;
--
--        emit viewstep->ensureSize( widgetSize );  // Only expand height
--    }
--}
--
- // Adds a widget for those ViewSteps that want a summary;
- // see SummaryPage documentation and also ViewStep docs.
-@@ -160,10 +148,99 @@
+@@ -160,8 +160,98 @@
          }
  
          m_layout->addWidget( createTitleLabel( title, titleFont ) );
@@ -139,5 +117,3 @@
      m_layout->addStretch();
  
      m_scrollArea->setWidget( m_contentWidget );
--    ensureSize( this, m_scrollArea, viewstep );
- }

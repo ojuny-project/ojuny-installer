@@ -1,0 +1,21 @@
+--- a/src/modules/summary/SummaryPage.cpp
++++ b/src/modules/summary/SummaryPage.cpp
+@@ -111,15 +111,7 @@
+ static void
+ ensureSize( QWidget* parent, QScrollArea* container, Calamares::ViewStep* viewstep )
+ {
+-    auto summarySize = container->widget()->sizeHint();
+-    if ( summarySize.height() > container->size().height() )
+-    {
+-        auto enlarge = 2 + summarySize.height() - container->size().height();
+-        auto widgetSize = parent->size();
+-        widgetSize.setHeight( widgetSize.height() + enlarge );
+-
+-        cDebug() << "Summary widget is larger than viewport, enlarge by" << enlarge << "to" << widgetSize;
+-
+-        emit viewstep->ensureSize( widgetSize );  // Only expand height
+-    }
++    Q_UNUSED( parent );
++    Q_UNUSED( container );
++    Q_UNUSED( viewstep );
+ }

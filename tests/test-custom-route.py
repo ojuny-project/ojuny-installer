@@ -97,6 +97,15 @@ def main():
     require(summary_patch, "ojuny_home_mode", "calamares-ojuny-summary.patch", errors)
     require(summary_patch, "Ojuny configuration", "calamares-ojuny-summary.patch", errors)
     require(summary_patch, "ojuny_template_mode", "calamares-ojuny-summary.patch", errors)
+    summary_window_patch = read(
+        root, "packages/calamares-ojuny-summary-window.patch"
+    )
+    require(
+        summary_window_patch,
+        "Q_UNUSED( parent )",
+        "calamares-ojuny-summary-window.patch",
+        errors,
+    )
     require(home_qml, "ojuny_home_mode", "home.qml", errors)
     require(home_qml, "ojuny_home_devices", "home.qml", errors)
     require(home_qml, "ojuny_home_partition", "home.qml", errors)
