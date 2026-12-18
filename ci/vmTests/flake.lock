@@ -2749,11 +2749,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1797595384,
-        "narHash": "sha256-IIdctHkvsCiQAZKHIm6d2orL7DCuU/GEBOI5vIk0jfA=",
+        "lastModified": 1797599799,
+        "narHash": "sha256-YCYdbQIOLKZo5UCk5b9Xd+nFZeKjsrvO+cqlI/BsIDw=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "34d794da0777be8a9478fbc7983a533d09f65e2a",
+        "rev": "68eb8af36c680a4c6a058c19f139fcd01c844b0d",
         "type": "github"
       },
       "original": {
