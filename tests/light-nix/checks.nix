@@ -796,7 +796,11 @@ in
       "applications-terminal-fastfetch"
       "desktop-screensaver"
       "applications-webapps"
-      "dux-tools"
+      "dux-dsearch"
+      "dux-files"
+      "dux-calendar"
+      "dux-dgop"
+      "dux-edit"
     ];
     pass "iso-7-3";
 

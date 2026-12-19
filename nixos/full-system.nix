@@ -13,15 +13,18 @@
     inputs.ojuny-template.modules.nixos.system-power
     inputs.ojuny-template.modules.nixos.system-lock
     inputs.ojuny-template.modules.nixos.system-accessibility
+    inputs.ojuny-template.modules.nixos.system-mounts
     inputs.ojuny-template.modules.nixos.system-nixsettings
     inputs.ojuny-template.modules.nixos.system-updates
     inputs.ojuny-template.modules.nixos.system-first-boot
 
     inputs.ojuny-template.modules.nixos.users-commonsettings
     inputs.ojuny-template.modules.nixos.users
+    inputs.ojuny-template.modules.nixos.users-user-editor
 
     inputs.ojuny-template.modules.nixos.desktop-mango
     inputs.ojuny-template.modules.nixos.desktop-mangosettings
+    inputs.ojuny-template.modules.nixos.desktop-overview
     inputs.ojuny-template.modules.nixos.desktop-mangomaster
     inputs.ojuny-template.modules.nixos.desktop-mangodwindle
     inputs.ojuny-template.modules.nixos.desktop-mangoworkspaces
@@ -36,11 +39,14 @@
     inputs.ojuny-template.modules.nixos.desktop-dock
     inputs.ojuny-template.modules.nixos.desktop-dashboard
     inputs.ojuny-template.modules.nixos.desktop-notifications
+    inputs.ojuny-template.modules.nixos.desktop-osd
+    inputs.ojuny-template.modules.nixos.desktop-sounds
     inputs.ojuny-template.modules.nixos.desktop-screensaver
     inputs.ojuny-template.modules.nixos.desktop-nightlight
     inputs.ojuny-template.modules.nixos.desktop-audio
     inputs.ojuny-template.modules.nixos.desktop-clipboard
     inputs.ojuny-template.modules.nixos.desktop-menu
+    inputs.ojuny-template.modules.nixos.desktop-dot
     inputs.ojuny-template.modules.nixos.desktop-plugins
 
     inputs.ojuny-template.modules.nixos.desktop-binds
@@ -52,7 +58,14 @@
     inputs.ojuny-template.modules.nixos.desktop-launcher
 
     inputs.ojuny-template.modules.nixos.applications-applist
-    inputs.ojuny-template.modules.nixos.desktop-dux-tools
+    inputs.ojuny-template.modules.nixos.applications-appimage
+    inputs.ojuny-template.modules.nixos.applications-appimage-raven
+    inputs.ojuny-template.modules.nixos.applications-appimage-wine
+    inputs.ojuny-template.modules.nixos.desktop-dsearch
+    inputs.ojuny-template.modules.nixos.desktop-dux-files
+    inputs.ojuny-template.modules.nixos.desktop-dux-calendar
+    inputs.ojuny-template.modules.nixos.desktop-dgop
+    inputs.ojuny-template.modules.nixos.desktop-dux-edit
     inputs.ojuny-template.modules.nixos.applications-screenshot
     inputs.ojuny-template.modules.nixos.applications-browser
     inputs.ojuny-template.modules.nixos.applications-git
@@ -69,13 +82,20 @@
     inputs.ojuny-template.modules.homeManager.stylix-colors
     inputs.ojuny-template.modules.homeManager.users-user-editor
     inputs.ojuny-template.modules.homeManager.applications-browser
+    inputs.ojuny-template.modules.homeManager.applications-multimedia-player
     inputs.ojuny-template.modules.homeManager.applications-obsidian
     inputs.ojuny-template.modules.homeManager.applications-vesktop
     inputs.ojuny-template.modules.homeManager.applications-terminal-ghostty
     inputs.ojuny-template.modules.homeManager.applications-terminal-btop
+    inputs.ojuny-template.modules.homeManager.applications-terminal-tuis
     inputs.ojuny-template.modules.homeManager.applications-terminal-fastfetch
     inputs.ojuny-template.modules.homeManager.desktop-screensaver
     inputs.ojuny-template.modules.homeManager.applications-webapps
-    inputs.ojuny-template.modules.homeManager.dux-tools
+    inputs.ojuny-template.modules.homeManager.dux-dsearch
+    inputs.ojuny-template.modules.homeManager.dux-files
+    inputs.ojuny-template.modules.homeManager.dux-calendar
+    inputs.ojuny-template.modules.homeManager.dux-dgop
+    inputs.ojuny-template.modules.homeManager.dux-edit
+    inputs.ojuny-template.modules.homeManager.first-boot
   ];
 }
