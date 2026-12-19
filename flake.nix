@@ -1,6 +1,11 @@
 {
   description = "Ojuny installer - Calamares live ISO and unattended installer ISO";
 
+  nixConfig = {
+    extra-substituters = [ "https://nix-cache.duxlabs.dev" ];
+    extra-trusted-public-keys = [ "dux-1:lrBykuzHKu9F6WsCbK83C9/uOrfqUY1kflRZtrUcMF0=" ];
+  };
+
   inputs = {
     nixpkgs.follows = "ojuny-template/nixpkgs";
 

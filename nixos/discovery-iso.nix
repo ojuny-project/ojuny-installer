@@ -101,6 +101,10 @@ in
     discovery.interval = 60;
     discovery.timeout = 2000;
     proxy.wait = 240;
+    fallbackSubstituters = [
+      "https://cache.nixos.org"
+      "https://nix-cache.duxlabs.dev"
+    ];
   };
 
   environment.etc."ojuny/discovery".text = "";
@@ -114,6 +118,10 @@ in
     connect-timeout = 30;
     download-attempts = 10;
     stalled-download-timeout = 600;
+    trusted-public-keys = [
+      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
+      "dux-1:lrBykuzHKu9F6WsCbK83C9/uOrfqUY1kflRZtrUcMF0="
+    ];
   };
 
   documentation.enable = lib.mkForce false;

@@ -7,7 +7,9 @@
 ## Requirements
 
 - `x86_64-linux` or `aarch64-linux` with Nix and flakes enabled. An `x86_64-linux` host builds the `aarch64-linux` outputs through QEMU binfmt or a remote aarch64 builder.
-- 4 GB RAM and a 30 GB target disk.
+- 4 GB RAM and a 30 GB target disk. On `aarch64-linux`, target builds keep
+  source trees and build-time outputs in the target store, so the target disk
+  must be sized for the build frontier as well as the installed system.
 - An 8 GB USB key. The offline images are checked against 8,000,000,000 bytes.
 - Network access is needed to build and for online installs. The offline images carry the target closure and the template's locked flake inputs, so the default full-system install runs without network. Non-default hardware modules, out-of-tree drivers and optional patches can still need it.
 

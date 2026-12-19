@@ -100,5 +100,10 @@ desktop starts, and `nixos-rebuild switch` works without network access.
   Unusual hardware modules, out-of-tree drivers and optional patches still need
   network access.
 - The offline ISO is significantly larger than the online ISO.
+- The offline preload frontier is kept intact. On `aarch64-linux`, target
+  derivations that are built locally copy build-time paths from that frontier,
+  including source trees and build-time outputs, into the target store, so the
+  target disk must have room for them in addition to the installed system
+  closure.
 - The unattended offline ISO still needs a wired connection for the online
   variant only. The offline variant does not configure Wi-Fi either.

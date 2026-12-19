@@ -134,6 +134,13 @@ The live RAM layer therefore grows with the live session only, not with the
 template. A template that pulls a large input tree or builds a large artifact
 uses the target disk, not the installer's RAM.
 
+On `aarch64-linux`, target derivations that are built locally copy their build
+inputs, including source trees, `-dev` outputs and build-time toolchains, into
+the target store. Those paths remain in the target store during the install, so
+the target disk must have room for the build frontier in addition to the
+installed system closure. This is accepted in exchange for keeping the offline
+preload frontier intact.
+
 The live ISO store is also a local substituter for the target build. Any path
 already present in the live store is copied into the target store instead of
 being built again. Signature checks are disabled for that local substituter.
