@@ -221,7 +221,10 @@ echo "computing the stable frontier across ${#tops[@]} configurations"
 echo '[]' >"$work/build.json"
 : >"$work/failed.txt"
 converged=0
-for round in 1 2 3 4 5 6 7 8 9 10; do
+max_rounds="${PRELOAD_MAX_ROUNDS:-256}"
+round=0
+while [ "$round" -lt "$max_rounds" ]; do
+  round=$((round + 1))
   python3 "$repo/scripts/offline-preload-paths.py" \
     --baseline "$work/baseline.json" \
     --build "$work/build.json" \
@@ -246,7 +249,7 @@ for round in 1 2 3 4 5 6 7 8 9 10; do
 done
 
 if [ "$converged" -ne 1 ]; then
-  echo "offline-preload-frontier: frontier did not converge" >&2
+  echo "offline-preload-frontier: frontier did not converge after $max_rounds rounds" >&2
   exit 1
 fi
 
