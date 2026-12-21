@@ -220,6 +220,8 @@ let
             report = json.loads(machine.succeed("sfdisk -J " + disk))
             return report["partitiontable"]["partitions"]
 
+        patch = ${builtins.toJSON patch}
+        kpmcorePatch = ${builtins.toJSON kpmcorePatch}
       ''
       + script;
     };
