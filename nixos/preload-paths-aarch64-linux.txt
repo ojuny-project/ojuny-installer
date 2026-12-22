@@ -1189,7 +1189,6 @@
 /nix/store/jynxvgssnr2qzn91zqkhgcnya5fyw34q-bubblewrap-paths.patch
 /nix/store/jyrh6wq2py5rg894nindlzc3ajny8cks-xfconf-4.20.0
 /nix/store/jzhr5qv72izvlnhf6r80s1qpiv25gaws-libtool-2.6.2
-/nix/store/jzmix214b6ws1ns89ypc27pjgkr50c59-grub-2.14
 /nix/store/k0yaad3c8nccr5wmrq1p0dmmaad0s7cj-libusb-1.0.30
 /nix/store/k1f66xqmqqhabkwj853rgaqx353a0gg7-zsh-syntax-highlighting-0.8.0
 /nix/store/k1kawwhh57rcj6d7jgdsqjdcqmy5l77r-cargo-src-parking-2.2.1

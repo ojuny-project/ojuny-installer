@@ -7,6 +7,34 @@ let
   lib = pkgs.lib;
   system = pkgs.stdenv.hostPlatform.system;
 
+  diskoPkgs = inputs.disko.inputs.nixpkgs.legacyPackages.${system};
+
+  diskoScript =
+    disk: text:
+    let
+      config = pkgs.writeText "ojuny-disk-config.nix" (
+        lib.replaceStrings [ "@OJUNY_DISK@" ] [ disk ] text
+      );
+    in
+    import (inputs.disko.outPath + "/cli.nix") {
+      pkgs = diskoPkgs;
+      mode = "destroy,format,mount";
+      diskoFile = config;
+      rootMountPoint = "/mnt";
+    };
+
+  diskNames = [
+    "/dev/vdb"
+    "/dev/vdc"
+    "/dev/vdd"
+  ];
+
+  diskoScriptsFor =
+    preseeds: disks:
+    lib.concatMap (text: map (disk: diskoScript disk text) (lib.take (lib.length disks) diskNames)) (
+      lib.attrValues preseeds
+    );
+
   baseSettings = import ../../unattended/default-settings.nix;
 
   settings = baseSettings // {
@@ -146,6 +174,7 @@ let
       imports = [ ../../nixos/unattended-common.nix ];
 
       system.stateVersion = "26.11";
+      nix.nixPath = lib.mkForce [ "nixpkgs=${diskoPkgs.path}" ];
 
       users.groups.nixos = { };
       users.users.nixos = lib.mkForce {
@@ -168,6 +197,7 @@ let
       virtualisation = {
         memorySize = 2048;
         emptyDiskImages = map (size: { inherit size; } // diskOptions) disks;
+        additionalPaths = diskoScriptsFor preseeds disks;
       };
     };
 

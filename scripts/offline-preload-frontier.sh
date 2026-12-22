@@ -71,7 +71,14 @@ prepare_fixture() {
 }
 
 write_hardware() {
-  local root="$1" body="$2" hardware
+  local root="$1" body="$2" hardware bootloader
+  if [ "$system" = "x86_64-linux" ]; then
+    bootloader='    boot.loader.grub.enable = true;
+    boot.loader.grub.device = "/dev/vda";'
+  else
+    bootloader='    boot.loader.systemd-boot.enable = true;
+    boot.loader.efi.canTouchEfiVariables = true;'
+  fi
   hardware="$(python3 "$root/scripts/flake_structure.py" --root "$root" --non-interactive path --module hardware --fallback modules/00-hardware.nix)"
   mkdir -p "$(dirname "$hardware")"
   cat >"$hardware" <<EOF
@@ -85,8 +92,7 @@ $body
     };
 
   flake.modules.nixos.system-bootloader = {
-    boot.loader.grub.enable = true;
-    boot.loader.grub.device = "/dev/vda";
+$bootloader
   };
 }
 EOF
