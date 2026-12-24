@@ -112,7 +112,7 @@ in
 
   environment.etc."ojuny/template-revision".text = templateRevision;
 
-  ojuny.gpu = lib.mkForce "none";
+  ojuny.gpu = lib.mkForce "generic";
   ojuny.plymouth.enable = lib.mkForce false;
 
   isoImage.edition = lib.mkForce "installer";

@@ -43,7 +43,7 @@ in
   );
   isoImage.makeBiosBootable = pkgs.stdenv.hostPlatform.isx86;
 
-  ojuny.gpu = lib.mkForce "none";
+  ojuny.gpu = lib.mkForce "generic";
   programs.dms-greeter.enable = lib.mkForce false;
   ojuny.plymouth.enable = lib.mkForce false;
 

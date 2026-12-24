@@ -196,7 +196,7 @@ in
   system.nixos.distroName = "Ojuny";
   system.nixos.distroId = "ojuny";
 
-  ojuny.gpu = lib.mkForce "none";
+  ojuny.gpu = lib.mkForce "generic";
   ojuny.plymouth.enable = lib.mkForce false;
 
   isoImage.edition = lib.mkForce "installer-discovery";
