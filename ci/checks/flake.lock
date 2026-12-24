@@ -2830,11 +2830,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1798117895,
-        "narHash": "sha256-m3lh20hKonWhfiSEvcWXdUWAKiOHc1DalliBigfz5TE=",
+        "lastModified": 1798118751,
+        "narHash": "sha256-/vjiPzGBlD6Ftj/kbpUuKgiFi1xDf40Oqp2zo7Ax9MQ=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "920bd364bac4393281e4582153e490b9ebef15b9",
+        "rev": "73536fb366567ba4e7c200876c638aa86dfc3746",
         "type": "github"
       },
       "original": {
