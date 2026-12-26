@@ -585,6 +585,23 @@
         "type": "github"
       }
     },
+    "dux-plugins": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798297970,
+        "narHash": "sha256-emVMIwkuw3NTWsFNYoRDrhbk3EiHcpkCewvLXVcz5CE=",
+        "owner": "duxlabs-dev",
+        "repo": "dux-plugins",
+        "rev": "6ce8fb82a0df080cc927eef9140e2711b64ef6ea",
+        "type": "github"
+      },
+      "original": {
+        "owner": "duxlabs-dev",
+        "repo": "dux-plugins",
+        "rev": "6ce8fb82a0df080cc927eef9140e2711b64ef6ea",
+        "type": "github"
+      }
+    },
     "dux-qt-base": {
       "inputs": {
         "nixpkgs": [
@@ -1678,6 +1695,23 @@
       "original": {
         "owner": "vic",
         "repo": "import-tree",
+        "type": "github"
+      }
+    },
+    "kcd": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798173893,
+        "narHash": "sha256-JcPRy6jbEii7TSvVN8PPm80VCGeQ54/hFYGwky1Do94=",
+        "owner": "bethropolis",
+        "repo": "kcd",
+        "rev": "e24fe0d7c710c6b5b5c61bb87ff496999205072e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "bethropolis",
+        "repo": "kcd",
+        "rev": "e24fe0d7c710c6b5b5c61bb87ff496999205072e",
         "type": "github"
       }
     },
@@ -2778,11 +2812,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798290722,
-        "narHash": "sha256-F/0QgefGQvtSqAZof4AUs1SKcR7eRz4xShcuXK9vkwU=",
+        "lastModified": 1798310273,
+        "narHash": "sha256-tLuA4cO5qzqkQoBmrGV5oMjtjg+dAH6SnqbHBwDnB2g=",
         "owner": "ojuny-project",
         "repo": "ojuny-patches",
-        "rev": "617e6a244f6deedc8b0d1b3743dc7dceab875a6b",
+        "rev": "5f1f5c07fa29edb7a803f3037ee449fb4a2cc99b",
         "type": "github"
       },
       "original": {
@@ -2800,10 +2834,12 @@
         "dux-edit": "dux-edit",
         "dux-greeter": "dux-greeter",
         "dux-icons": "dux-icons",
+        "dux-plugins": "dux-plugins",
         "firefox-addons": "firefox-addons",
         "flake-parts": "flake-parts_2",
         "home-manager": "home-manager_2",
         "import-tree": "import-tree",
+        "kcd": "kcd",
         "lanzaboote": "lanzaboote",
         "nix-builder-discovery": "nix-builder-discovery",
         "nix-cache-discovery": "nix-cache-discovery_2",
@@ -2830,11 +2866,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1798290753,
-        "narHash": "sha256-ItCGuG1S0G44XZ1W6eRocJTOCF2GZltbgQLEHdU6GZQ=",
+        "lastModified": 1798313063,
+        "narHash": "sha256-Yf8gWJR4zQHriLULlNV/2FXH4PIKP//w3i9boo4Yq7Y=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "b6df5f7c577072dd72b70c2d44afa94d1a59074c",
+        "rev": "ce58181a8e350d8955df90e667a573b2d992d0fa",
         "type": "github"
       },
       "original": {
