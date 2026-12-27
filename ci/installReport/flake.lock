@@ -2112,11 +2112,11 @@
         "tinted-theming": "tinted-theming"
       },
       "locked": {
-        "lastModified": 1798126041,
-        "narHash": "sha256-J5WbBmFu31Mhz+h3TpkJ9pmK0yGUf02mC2gvvzdX7m8=",
+        "lastModified": 1798332460,
+        "narHash": "sha256-LRorNfPm5tYHaYHfWrX4oJxXyX+9icujz4AjMEj/Wls=",
         "owner": "ojuny-project",
         "repo": "nix-settings-gui",
-        "rev": "0f0d71a2f2393b1d2c9a6071f13c077334c97b84",
+        "rev": "6debd5f47d3aeb184173cc1537d0125a48e78eaf",
         "type": "github"
       },
       "original": {
@@ -2132,11 +2132,11 @@
         "tinted-theming": "tinted-theming_2"
       },
       "locked": {
-        "lastModified": 1798126041,
-        "narHash": "sha256-J5WbBmFu31Mhz+h3TpkJ9pmK0yGUf02mC2gvvzdX7m8=",
+        "lastModified": 1798332460,
+        "narHash": "sha256-LRorNfPm5tYHaYHfWrX4oJxXyX+9icujz4AjMEj/Wls=",
         "owner": "ojuny-project",
         "repo": "nix-settings-gui",
-        "rev": "0f0d71a2f2393b1d2c9a6071f13c077334c97b84",
+        "rev": "6debd5f47d3aeb184173cc1537d0125a48e78eaf",
         "type": "github"
       },
       "original": {
@@ -2866,11 +2866,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1798324397,
-        "narHash": "sha256-1wqrrTQK6R3pI9rzNINR8eBpemm8pHuTX2oP4vJo22Q=",
+        "lastModified": 1798332493,
+        "narHash": "sha256-6gEHQfhUt4KYlV+2BMGw8jxn/XyuenUVfb/ga1uoUqE=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "272b25fae7a1f8f078757a0a830479daad2d80c2",
+        "rev": "6bbebc2c56b19e7801fccf6b93063bbaf24d408a",
         "type": "github"
       },
       "original": {
@@ -2891,11 +2891,11 @@
         "tinted-theming": "tinted-theming_3"
       },
       "locked": {
-        "lastModified": 1798126058,
-        "narHash": "sha256-hJE78qvTe3a1oZy7kXAQufZq4UhfjHV4dZtB3NkEctA=",
+        "lastModified": 1798332484,
+        "narHash": "sha256-5vrnW/iZ1UaBfw3hU3VesCF5+cFDZgTk98SE/7sn3YM=",
         "owner": "ojuny-project",
         "repo": "ojuny-welcome",
-        "rev": "218d535fd35ba0413d0acc2ae10833fc0eee2ead",
+        "rev": "60c9eb8be39445fa776506152b9234101c8cf72d",
         "type": "github"
       },
       "original": {
