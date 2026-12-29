@@ -1,9 +1,10 @@
 """Inventory cases for the unattended installer."""
 
+import re
 import tempfile
 from pathlib import Path
 
-from support import main_module, source, unattended_module
+from support import absent, main_module, read, source, unattended_module
 
 CASES = []
 UNATTENDED = "nixos/unattended-install.py"
@@ -15,6 +16,35 @@ def row(inventory_id, title, check):
 
 def unattended(*needles):
     return source(UNATTENDED, *needles)
+
+
+def _unattended_seed_home_function():
+    text = read(UNATTENDED)
+    start = text.index("def seed_home(")
+    end = text.find("\ndef ", start + 1)
+    return text[start:] if end == -1 else text[start:end]
+
+
+def _unattended_seed_contract():
+    function = _unattended_seed_home_function()
+    assert 'flake_app_program(target, "seed-home")' in function
+    for pattern in (
+        r'"--home",\s*home,',
+        r'"--flake-path",\s*runtime_flake,',
+        r'"--username",\s*username,',
+        r'"--hostname",\s*host,',
+        r'"--shell",\s*shell or "bash",',
+    ):
+        assert re.search(pattern, function), pattern
+    assert "run_flake_app(" in function
+    return True
+
+
+def _unattended_seed_before_chown():
+    text = read(UNATTENDED)
+    seed = text.index("seed_home(target, home, runtime_flake, username, host, shell)")
+    chown = text.index("chown_tree(home, uid, gid)", seed)
+    return chown > seed
 
 
 # INVENTORY: unattended.7.1
@@ -514,8 +544,13 @@ row("unattended.21.5", "the install phase line names target and host", lambda: u
 ))
 
 # INVENTORY: unattended.22.1
-row("unattended.22.1", "the settings GUI config keys", lambda: unattended(
-    "write_gui_config", '"flake_path"', '"terminal_command"', '"rebuild_command"',
+row("unattended.22.1", "no hardcoded GUI config writer or desktop reload remains", lambda: absent(
+    UNATTENDED,
+    "write_gui_config",
+    "nix-settings-gui",
+    '"flake_path"',
+    '"terminal_command"',
+    '"rebuild_command"',
     '"reload_dms_on_rebuild"',
 ))
 
@@ -535,14 +570,10 @@ row("unattended.22.4", "the home tree is chowned without following links", lambd
 ))
 
 # INVENTORY: unattended.22.5
-row("unattended.22.5", "the GUI config is written before the chown", lambda: unattended(
-    "write_gui_config", "chown_tree",
-))
+row("unattended.22.5", "seed-home runs before the home chown", lambda: _unattended_seed_before_chown())
 
 # INVENTORY: unattended.22.6
-row("unattended.22.6", "the rebuild command uses sudo ojuny rebuild", lambda: unattended(
-    '"rebuild_command"', "sudo ojuny rebuild",
-))
+row("unattended.22.6", "seed-home receives the documented contract flags", lambda: _unattended_seed_contract())
 
 # INVENTORY: unattended.23.1
 row("unattended.23.1", "the install log line format", lambda: unattended(

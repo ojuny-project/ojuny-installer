@@ -1319,18 +1319,27 @@ def hardware_script_args(clone, root, firmware, device, extra_file):
     return args
 
 
-def write_gui_config(home, clone, host, shell):
-    config_dir = os.path.join(home, ".config", "nix-settings-gui")
-    config_path = os.path.join(config_dir, "config.json")
-    run_command([cmd("pkexec"), cmd("install"), "-d", "-m", "0755", config_dir])
-    payload = {
-        "flake_path": clone,
-        "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
-        "rebuild_command": "sudo ojuny rebuild",
-        "reload_dms_on_rebuild": True,
-    }
-    write_file(config_path, json.dumps(payload, indent=2) + "\n")
-    run_command([cmd("pkexec"), cmd("chown"), "1000:100", config_dir, config_path])
+def seed_home(clone, home, runtime_clone, username, hostname, shell):
+    if not flake_app_program(clone, "seed-home"):
+        return False
+    append_log("running the template seed-home application")
+    run_flake_app(
+        clone,
+        "seed-home",
+        [
+            "--home",
+            home,
+            "--flake-path",
+            runtime_clone,
+            "--username",
+            username,
+            "--hostname",
+            hostname,
+            "--shell",
+            shell or "bash",
+        ],
+    )
+    return True
 
 
 def prebuild_paths():
@@ -2219,12 +2228,12 @@ def install():
     run_command([cmd("pkexec"), cmd("chown"), "1000:100", repos_dir])
     run_command([cmd("pkexec"), cmd("chown"), "-R", "1000:100", clone])
     run_command([cmd("pkexec"), cmd("chown"), "1000:100", home])
-    write_gui_config(home, runtime_clone, hostname, gui_shell)
+    seed_home(clone, home, runtime_clone, username, hostname, gui_shell)
     if os.path.exists(credential_path):
         run_command([cmd("pkexec"), cmd("chown"), "1000:100", credential_path])
         run_command([cmd("pkexec"), cmd("chmod"), "600", credential_path])
 
-    # write_gui_config creates ~/.config as root; hand it back before the session.
+    # seed-home runs as root; hand the home tree back before the session.
     run_command([cmd("pkexec"), cmd("chown"), "-R", "1000:100", home])
 
     phase("collecting install report")

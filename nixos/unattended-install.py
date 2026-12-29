@@ -1134,18 +1134,27 @@ def git_init(root, branch=""):
         run(["git", "-C", root, "branch", "-M", branch])
 
 
-def write_gui_config(home, flake, host, shell):
-    config_dir = os.path.join(home, ".config", "nix-settings-gui")
-    os.makedirs(config_dir, exist_ok=True)
-    payload = {
-        "flake_path": flake,
-        "terminal_command": "ghostty -e {} -c".format(shell or "bash"),
-        "rebuild_command": "sudo ojuny rebuild",
-        "reload_dms_on_rebuild": True,
-    }
-    with open(os.path.join(config_dir, "config.json"), "w") as handle:
-        json.dump(payload, handle, indent=2)
-        handle.write("\n")
+def seed_home(target, home, runtime_flake, username, host, shell):
+    if not flake_app_program(target, "seed-home"):
+        return False
+    append_log("running the template seed-home application")
+    run_flake_app(
+        target,
+        "seed-home",
+        [
+            "--home",
+            home,
+            "--flake-path",
+            runtime_flake,
+            "--username",
+            username,
+            "--hostname",
+            host,
+            "--shell",
+            shell or "bash",
+        ],
+    )
+    return True
 
 
 def lookup_ids(username):
@@ -1478,7 +1487,7 @@ def install():
 
     shell = detect_shell(target)
     home = os.path.join(MOUNT, "home", username)
-    write_gui_config(home, runtime_flake, host, shell)
+    seed_home(target, home, runtime_flake, username, host, shell)
 
     uid, gid = lookup_ids(username)
     TARGET_UID = uid

@@ -6,7 +6,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from support import CALAMARES, absent, main_module, source
+from support import CALAMARES, absent, main_module, read, source
 
 CASES = []
 MAIN = "packages/ojuny-calamares-extensions/modules/ojuny/main.py"
@@ -18,6 +18,44 @@ def row(inventory_id, title, check):
 
 def main_source(*needles):
     return source(MAIN, *needles)
+
+
+def _seed_home_function():
+    text = read(MAIN)
+    start = text.index("def seed_home(")
+    end = text.find("\ndef ", start + 1)
+    return text[start:] if end == -1 else text[start:end]
+
+
+def _seed_contract():
+    function = _seed_home_function()
+    assert 'flake_app_program(clone, "seed-home")' in function
+    for pattern in (
+        r'"--home",\s*home,',
+        r'"--flake-path",\s*runtime_clone,',
+        r'"--username",\s*username,',
+        r'"--hostname",\s*hostname,',
+        r'"--shell",\s*shell or "bash",',
+    ):
+        assert re.search(pattern, function), pattern
+    assert "run_flake_app(" in function
+
+
+def _seed_paths():
+    text = read(MAIN)
+    assert re.search(r"seed_home\(\s*clone,\s*home,\s*runtime_clone,", text)
+    assert re.search(r"def run_flake_app\(clone, name, args\):[\s\S]*?cmd\(\"pkexec\"\)", text)
+    return True
+
+
+def _seed_before_chown():
+    text = read(MAIN)
+    seed = text.index("seed_home(clone, home, runtime_clone")
+    chown = text.index(
+        'run_command([cmd("pkexec"), cmd("chown"), "-R", "1000:100", home])',
+        seed,
+    )
+    return chown > seed
 
 
 def config(relative, *needles):
@@ -626,34 +664,34 @@ row("calamares.27.9", "tokens are percent-encoded", lambda: main_source(
 ))
 
 # INVENTORY: calamares.28.1
-row("calamares.28.1", "the settings GUI config path", lambda: main_source(
-    '"nix-settings-gui"', '"config.json"',
+row("calamares.28.1", "no hardcoded GUI config writer remains", lambda: absent(
+    MAIN,
+    "write_gui_config",
+    "nix-settings-gui",
+    '"flake_path"',
+    '"terminal_command"',
+    '"rebuild_command"',
 ))
 
 # INVENTORY: calamares.28.2
-row("calamares.28.2", "flake_path is the runtime clone", lambda: main_source(
-    '"flake_path"',
+row("calamares.28.2", "seed-home is detected as an optional flake application", lambda: main_source(
+    "def seed_home(",
+    'flake_app_program(clone, "seed-home")',
 ))
 
 # INVENTORY: calamares.28.3
-row("calamares.28.3", "the terminal command uses ghostty and the installed shell", lambda: main_source(
-    "ghostty", "-e", "detect_shell",
-))
+row("calamares.28.3", "seed-home receives the documented arguments", lambda: _seed_contract())
 
 # INVENTORY: calamares.28.4
-row("calamares.28.4", "the rebuild command uses sudo ojuny rebuild", lambda: main_source(
-    '"rebuild_command"', "sudo ojuny rebuild",
-))
+row("calamares.28.4", "seed-home uses target home and runtime flake paths", lambda: _seed_paths())
 
 # INVENTORY: calamares.28.5
-row("calamares.28.5", "reload_dms_on_rebuild is true", lambda: main_source(
-    '"reload_dms_on_rebuild"', "True",
+row("calamares.28.5", "reload_dms_on_rebuild is omitted", lambda: absent(
+    MAIN, '"reload_dms_on_rebuild"',
 ))
 
 # INVENTORY: calamares.28.6
-row("calamares.28.6", "the GUI config is chowned to 1000:100", lambda: main_source(
-    "chown", "1000", "100",
-))
+row("calamares.28.6", "seed-home runs before home ownership normalization", lambda: _seed_before_chown())
 
 # INVENTORY: calamares.29.1
 row("calamares.29.1", "the install log line format", lambda: main_source(

@@ -64,6 +64,11 @@ keyboard, users, git origin, partition, summary, install, finished.
   The installer creates a 4 GiB ojuny ESP in the replaced partition and leaves
   the Windows ESP unassigned. systemd-boot, rEFInd, the kernels, the initrds and
   the recovery UKI live on the ojuny ESP.
+- The template may expose a `seed-home` application. When present, the
+  installer runs it after preparing and copying the flake, with the target home
+  path, runtime flake path, username, hostname and shell, before handing the
+  home tree to the user. The installer itself writes no
+  `~/.config/nix-settings-gui/config.json`.
 - A custom clone or git setup failure stops the install with a blocking error.
   The error asks the user to close and reopen the installer from the `Install
   Ojuny` entry, return to the template or origin page, correct the details and

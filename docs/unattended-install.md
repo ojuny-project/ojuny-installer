@@ -90,8 +90,11 @@ The ISO is copied to `./result-unattended/`.
    `templateBranch` when it is set.
 9. `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` installs the
    system.
-10. `~/.config/nix-settings-gui/config.json` is written and the flake is chowned
-    to the target user.
+10. When the template exposes a `seed-home` application, the installer runs it
+    with the target home path, the runtime flake path, the username, hostname
+    and shell. The flake and home are then chowned to the target user. A
+    template without `seed-home` gets no installer-written settings GUI
+    configuration.
 11. The machine reboots or powers off.
 
 Build parallelism is capped from `MemTotal` the same way as the attended
