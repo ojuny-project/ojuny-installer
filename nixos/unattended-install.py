@@ -811,14 +811,23 @@ def apply_host_settings(root, runtime_flake):
 LUKS_DEVICE_LINE = re.compile(r'boot\.initrd\.luks\.devices\."([^"]+)"\.device\s*=')
 
 
+def crypt_device_uuid(device):
+    try:
+        return output(["blkid", "-c", "/dev/null", "-s", "UUID", "-o", "value", device])
+    except Exception:
+        return ""
+
+
 def open_crypt_devices():
-    report = json.loads(output(["lsblk", "-J", "-o", "NAME,TYPE,UUID"]))
+    report = json.loads(output(["lsblk", "-J", "-o", "NAME,TYPE,UUID,PKNAME"]))
     devices = {}
 
     def walk(node, parent_uuid=None):
         if node.get("type") == "crypt":
             name = node.get("name")
-            uuid = parent_uuid or node.get("uuid")
+            pkname = node.get("pkname") or ""
+            direct = crypt_device_uuid("/dev/" + pkname) if pkname else ""
+            uuid = direct or parent_uuid or node.get("uuid")
             if name and uuid:
                 devices[name] = uuid
         for child in node.get("children") or []:

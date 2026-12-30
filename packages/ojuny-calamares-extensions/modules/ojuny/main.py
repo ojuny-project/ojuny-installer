@@ -1186,12 +1186,85 @@ def set_credential_helper(root, runtime_clone, username):
     )
 
 
+def hardware_command_output(command, privileged=False):
+    argv = ([cmd("pkexec")] if privileged else []) + list(command)
+    result = subprocess.run(
+        argv,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    if result.returncode != 0:
+        return ""
+    return result.stdout.strip()
+
+
+def hardware_device_uuid(device):
+    if not device or device.startswith("none"):
+        return ""
+    source = device.split("[", 1)[0]
+    return hardware_command_output(
+        [cmd("blkid"), "-c", "/dev/null", "-s", "UUID", "-o", "value", source],
+        privileged=True,
+    )
+
+
+def normalize_hardware(hardware, target_root):
+    if not target_root or os.path.abspath(target_root) == "/":
+        return hardware
+    for mount in re.findall(r'fileSystems\."([^"]+)"\s*=\s*\{', hardware):
+        mount_path = target_root if mount == "/" else os.path.join(target_root, mount.lstrip("/"))
+        source = hardware_command_output(
+            [cmd("findmnt"), "-n", "-o", "SOURCE", "--target", mount_path]
+        )
+        uuid = hardware_device_uuid(source)
+        if not uuid:
+            continue
+        pattern = r'(fileSystems\."' + re.escape(mount) + r'"\s*=\s*\{[^}]*?device\s*=\s*")[^"]+(")'
+        hardware = re.sub(
+            pattern,
+            lambda match: match.group(1) + "/dev/disk/by-uuid/" + uuid + match.group(2),
+            hardware,
+            count=1,
+            flags=re.DOTALL,
+        )
+
+    swaps = []
+    try:
+        with open("/proc/swaps", encoding="utf-8") as handle:
+            next(handle, None)
+            for line in handle:
+                device = line.split()[0]
+                if not device.startswith("/dev/") or device.startswith("/dev/zram"):
+                    continue
+                uuid = hardware_device_uuid(device)
+                if uuid and uuid not in swaps:
+                    swaps.append(uuid)
+    except OSError:
+        pass
+    if swaps:
+        swap_block = "  swapDevices = [\n" + "\n".join(
+            '    { device = "/dev/disk/by-uuid/{}"; }'.format(uuid) for uuid in swaps
+        ) + "\n  ];"
+        hardware = re.sub(
+            r"  swapDevices\s*=\s*\[.*?\];",
+            swap_block,
+            hardware,
+            count=1,
+            flags=re.DOTALL,
+        )
+    return hardware
+
+
 def generate_hardware(root):
     run_command([cmd("pkexec"), cmd("nixos-generate-config"), "--root", root])
     hardware_path = os.path.join(root, "etc/nixos/hardware-configuration.nix")
     with open(hardware_path) as handle:
-        hardware = fix_btrfs_subvolumes(
-            handle.read(), libcalamares.globalstorage.value("partitions") or []
+        hardware = normalize_hardware(
+            fix_btrfs_subvolumes(
+                handle.read(), libcalamares.globalstorage.value("partitions") or []
+            ),
+            root,
         )
     run_command(
         [cmd("pkexec"), cmd("rm"), "-f", os.path.join(root, "etc/nixos/configuration.nix")]
@@ -1214,13 +1287,22 @@ LUKS_DEVICE_LINE = re.compile(r'boot\.initrd\.luks\.devices\."([^"]+)"\.device\s
 
 
 def open_crypt_devices():
-    report = json.loads(run_command_output([cmd("lsblk"), "-J", "-o", "NAME,TYPE,UUID"]))
+    report = json.loads(run_command_output([cmd("lsblk"), "-J", "-o", "NAME,TYPE,UUID,PKNAME"]))
     devices = {}
 
     def walk(node, parent_uuid=None):
         if node.get("type") == "crypt":
             name = node.get("name")
-            uuid = parent_uuid or node.get("uuid")
+            pkname = node.get("pkname") or ""
+            direct = (
+                hardware_command_output(
+                    [cmd("blkid"), "-c", "/dev/null", "-s", "UUID", "-o", "value", "/dev/" + pkname],
+                    privileged=True,
+                )
+                if pkname
+                else ""
+            )
+            uuid = direct or parent_uuid or node.get("uuid")
             if name and uuid:
                 devices[name] = uuid
         for child in node.get("children") or []:
@@ -1535,6 +1617,7 @@ def install():
         "git",
         "env",
         "blkid",
+        "findmnt",
         "lsblk",
         "mount",
         "umount",
