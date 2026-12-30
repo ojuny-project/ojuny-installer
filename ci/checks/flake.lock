@@ -2064,11 +2064,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798549733,
-        "narHash": "sha256-z+Db3qTDH2tzxPt5iEWiDSanMGGaZASmBMBLdCfjVnQ=",
+        "lastModified": 1798651391,
+        "narHash": "sha256-7D8imBUtcMSxqcMG0lVYIxzzNdKU7gyEgEqatVo7Zsw=",
         "owner": "ojuny-project",
         "repo": "nix-connect",
-        "rev": "c4cfca7edea3d680634eeba2ceb83d912e36e9f0",
+        "rev": "eb59e2d4fdd208e98fd576091aa153f33c40aa33",
         "type": "github"
       },
       "original": {
@@ -2112,11 +2112,11 @@
         "tinted-theming": "tinted-theming"
       },
       "locked": {
-        "lastModified": 1798544700,
-        "narHash": "sha256-X8RM9gsLSCgo6fxAdvpgWXMoT3xHxflhGSIT8OHeoY8=",
+        "lastModified": 1798651438,
+        "narHash": "sha256-Ec9riXLLl/xy59+eQFsfmPq062KqsimAzbRjnxtMA8w=",
         "owner": "ojuny-project",
         "repo": "nix-settings-gui",
-        "rev": "1c5124165ae84f22d4ba7bd46f4378ee1a469bc5",
+        "rev": "0c576ebce1609986907df7e29ef9ba1844adfea1",
         "type": "github"
       },
       "original": {
@@ -2132,11 +2132,11 @@
         "tinted-theming": "tinted-theming_2"
       },
       "locked": {
-        "lastModified": 1798544700,
-        "narHash": "sha256-X8RM9gsLSCgo6fxAdvpgWXMoT3xHxflhGSIT8OHeoY8=",
+        "lastModified": 1798651438,
+        "narHash": "sha256-Ec9riXLLl/xy59+eQFsfmPq062KqsimAzbRjnxtMA8w=",
         "owner": "ojuny-project",
         "repo": "nix-settings-gui",
-        "rev": "1c5124165ae84f22d4ba7bd46f4378ee1a469bc5",
+        "rev": "0c576ebce1609986907df7e29ef9ba1844adfea1",
         "type": "github"
       },
       "original": {
@@ -2866,11 +2866,11 @@
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1798573087,
-        "narHash": "sha256-QQrOa0DaMpBPSK84YrBGX+bobRv2ocRsPqkZiWFC2o4=",
+        "lastModified": 1798651461,
+        "narHash": "sha256-YlnL3CRkQ8eGQJez59/oU95LAeGzXJhZsowZw93y+bA=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "bff633c274ae8d2c4114e1b1919a478982b474e5",
+        "rev": "1ef7b6faa49a677be85158c7a2fb86fbfbaef738",
         "type": "github"
       },
       "original": {
@@ -2891,11 +2891,11 @@
         "tinted-theming": "tinted-theming_3"
       },
       "locked": {
-        "lastModified": 1798544715,
-        "narHash": "sha256-Qaw+fE/oRPEOg4tFp/cMvUGr4Uyu1FTaLq+erCazFUA=",
+        "lastModified": 1798651451,
+        "narHash": "sha256-ga7fHxZ0aiNirqgWbkInuiJFbozSQgms3AyyTE3XhkA=",
         "owner": "ojuny-project",
         "repo": "ojuny-welcome",
-        "rev": "e40e478f6e67e2e2e632b1224e36441abaffc644",
+        "rev": "c183ff139457a143109fcbbde68bc917712155a2",
         "type": "github"
       },
       "original": {
