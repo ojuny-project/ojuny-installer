@@ -124,7 +124,7 @@ ships one.
 
 - `x86_64-linux` and `aarch64-linux`. UEFI uses systemd-boot. BIOS uses GRUB with a generated keyfile for encrypted boot and is available only on `x86_64-linux`; aarch64 is EFI-only.
 - The unattended ISO wipes the configured disk and does not configure Wi-Fi.
-- The attended installer can shrink XFS, EXT4, BTRFS, f2fs and vfat partitions,
+- The attended installer can shrink EXT4, BTRFS, f2fs and vfat partitions,
   and install alongside an existing system. It does not resize NTFS; shrink the
   Windows partition in Windows Disk Management first and export the BitLocker
   recovery key.

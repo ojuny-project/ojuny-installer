@@ -41,7 +41,7 @@ keyboard, users, git origin, partition, summary, install, finished.
 - Windows NTFS is never resized. The partition choice page shows a note telling
   the user to shrink the Windows partition in Windows Disk Management and export
   the BitLocker recovery key before starting the install. Alongside mode can
-  shrink XFS, EXT4, BTRFS, f2fs and vfat partitions. The live ISO does not
+  shrink EXT4, BTRFS, f2fs and vfat partitions. The live ISO does not
   include `ntfs-3g` or `ntfsresize`, so Calamares cannot offer NTFS resizing.
 - Erase disk, Replace a partition and Install alongside all offer the same swap
   choice: none, swap without hibernate, or swap with hibernate.
