@@ -129,7 +129,12 @@ Where install writes go:
   IFD outputs and build results all land in the target store on the target disk.
 - `nixos-install` is then run with `--system <toplevel>`, so it does not
   evaluate or build anything. It only sets the system profile and runs the
-  bootloader step.
+  bootloader step. Before the call the installer creates `<root>/run` and links
+  `<root>/run/current-system` to `/nix/var/nix/profiles/system`, and appends
+  `/nix/var/nix/profiles/system/sw/bin` to the child `PATH`. Inside the
+  `nixos-install` chroot that path is the target profile, so the bootloader
+  step resolves `mount` and `switch-to-configuration` from the installed system
+  regardless of the template's nixpkgs revision.
 - The staging flake is created under `<root>/var/tmp/ojuny-install` instead of
   `/tmp`, so it is on the target disk.
 - `TMPDIR`, `XDG_CACHE_HOME` and `XDG_STATE_HOME` for the Nix process point at

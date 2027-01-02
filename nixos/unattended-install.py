@@ -174,13 +174,39 @@ def terminate(process):
             continue
 
 
-def run_logged(command, guard=None):
+TARGET_PROFILE_BIN = "/nix/var/nix/profiles/system/sw/bin"
+
+
+def nixos_install_env():
+    """PATH with the target profile visible inside the nixos-install chroot."""
+    env = dict(os.environ)
+    parts = [part for part in env.get("PATH", "").split(":") if part]
+    if TARGET_PROFILE_BIN not in parts:
+        parts.append(TARGET_PROFILE_BIN)
+    env["PATH"] = ":".join(parts)
+    return env
+
+
+def prepare_target_run(target):
+    """Create the target /run and its current-system link before nixos-install."""
+    run_dir = os.path.join(str(target), "run")
+    os.makedirs(run_dir, exist_ok=True)
+    link = os.path.join(run_dir, "current-system")
+    if os.path.lexists(link):
+        if os.path.isdir(link) and not os.path.islink(link):
+            return
+        os.unlink(link)
+    os.symlink("/nix/var/nix/profiles/system", link)
+
+
+def run_logged(command, guard=None, env=None):
     log("+ " + " ".join(str(part) for part in command))
     process = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         bufsize=0,
+        env=env,
     )
     if guard is not None:
         guard.start(process.pid)
@@ -1461,6 +1487,7 @@ def install():
     append_log("system={}".format(system_path))
 
     phase("installing NixOS from {}".format(system_path))
+    prepare_target_run(MOUNT)
     install_command = [
         "nixos-install",
         "--no-root-passwd",
@@ -1490,7 +1517,7 @@ def install():
         "cores",
         str(build_cores),
     ]
-    run_logged(install_command, guard=guard)
+    run_logged(install_command, guard=guard, env=nixos_install_env())
     phase("nixos-install finished")
     run(["umount", build_dir])
 

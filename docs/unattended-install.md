@@ -88,8 +88,12 @@ The ISO is copied to `./result-unattended/`.
    when a home drive is selected.
 8. The copy is initialized as a git repository, committed, and moved to
    `templateBranch` when it is set.
-9. `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` installs the
-   system.
+9. The installer creates `/mnt/run` and links `/mnt/run/current-system` to
+   `/nix/var/nix/profiles/system`, then runs
+   `nixos-install --flake /mnt/home/<user>/repos/nix-flake#<host>` with
+   `/nix/var/nix/profiles/system/sw/bin` appended to `PATH`. Inside the
+   `nixos-install` chroot that is the target profile, so the bootloader step
+   works regardless of the template's nixpkgs revision.
 10. When the template exposes a `seed-home` application, the installer runs it
     with the target home path, the runtime flake path, the username, hostname
     and shell. The flake and home are then chowned to the target user. A

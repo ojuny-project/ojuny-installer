@@ -366,7 +366,18 @@ def installer_substituters():
     return "{} https://cache.nixos.org/".format(local)
 
 
-def proxy_env(scratch=None):
+TARGET_PROFILE_BIN = "/nix/var/nix/profiles/system/sw/bin"
+
+
+def nixos_install_path():
+    """PATH with the target profile visible inside the nixos-install chroot."""
+    parts = [part for part in os.environ.get("PATH", "").split(":") if part]
+    if TARGET_PROFILE_BIN not in parts:
+        parts.append(TARGET_PROFILE_BIN)
+    return ":".join(parts)
+
+
+def proxy_env(scratch=None, extra=None):
     result = []
     for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY"):
         value = os.environ.get(name)
@@ -376,6 +387,8 @@ def proxy_env(scratch=None):
         result.append("TMPDIR={}".format(scratch))
         result.append("XDG_CACHE_HOME={}".format(os.path.join(scratch, "cache")))
         result.append("XDG_STATE_HOME={}".format(os.path.join(scratch, "state")))
+    if extra:
+        result.extend(extra)
     if result:
         result.insert(0, cmd("env"))
     return result
@@ -2190,7 +2203,20 @@ def install():
 
     status = "installing NixOS"
     phase("starting nixos-install")
-    command = [cmd("pkexec")] + proxy_env() + [
+    run_dir = os.path.join(root, "run")
+    run_command([cmd("pkexec"), cmd("install"), "-d", "-m", "0755", run_dir])
+    run_command(
+        [
+            cmd("pkexec"),
+            cmd("ln"),
+            "-sfn",
+            "/nix/var/nix/profiles/system",
+            os.path.join(run_dir, "current-system"),
+        ]
+    )
+    command = [cmd("pkexec")] + proxy_env(
+        extra=["PATH={}".format(nixos_install_path())]
+    ) + [
         cmd("nixos-install"),
         "--no-root-passwd",
         "--root",
