@@ -1323,6 +1323,24 @@
         "type": "github"
       }
     },
+    "flake-utils_17": {
+      "inputs": {
+        "systems": "systems_19"
+      },
+      "locked": {
+        "lastModified": 1794427683,
+        "narHash": "sha256-o7ey9gEilsxaifqJWnBDlYSKbNWYQYtKwDyXeZU2kaU=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "cd489559845d81f673a12885576016c65cbe9363",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
     "flake-utils_2": {
       "locked": {
         "lastModified": 1623875721,
@@ -2795,14 +2813,15 @@
         "refind-nix": "refind-nix",
         "simple-nix-update-gui": "simple-nix-update-gui",
         "stylix": "stylix",
+        "vgit": "vgit",
         "wvkbd": "wvkbd"
       },
       "locked": {
-        "lastModified": 1798891533,
-        "narHash": "sha256-fU8ec000YT6n9oMhbbwga8cvhPz+SC7DM0tXVXCLa7Q=",
+        "lastModified": 1798893687,
+        "narHash": "sha256-nCjhFyhfiXraiQ8PcmVoTMr8TZLK2PDLovHLNHkTLF4=",
         "owner": "ojuny-project",
         "repo": "ojuny-template",
-        "rev": "3336cd1f7da31e4c0947dc08dacff3d8c90aca0b",
+        "rev": "04b04f7b8180bccb154936e0457db2cf05e50f65",
         "type": "github"
       },
       "original": {
@@ -3216,6 +3235,21 @@
         "type": "github"
       }
     },
+    "systems_19": {
+      "locked": {
+        "lastModified": 1791244623,
+        "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "d36eeed142f88b5a636f2e3856a53c61654cf29b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
     "systems_2": {
       "locked": {
         "lastModified": 1681028828,
@@ -3539,6 +3573,28 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "vgit": {
+      "inputs": {
+        "flake-utils": "flake-utils_17",
+        "nixpkgs": [
+          "ojuny-template",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798892395,
+        "narHash": "sha256-dGOylPJQ26O96pAVmbiMU2xtlY18oOVLoNwJpJNsIUs=",
+        "owner": "ojuny-project",
+        "repo": "vgit",
+        "rev": "66425ec6e88bf02dce43f9148628d6e4c45bc5fa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ojuny-project",
+        "repo": "vgit",
         "type": "github"
       }
     },
