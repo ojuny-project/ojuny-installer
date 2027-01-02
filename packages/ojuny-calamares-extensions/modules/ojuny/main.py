@@ -633,6 +633,9 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
     home_import = (
         " inputs.home-manager.nixosModules.home-manager" if home_manager else ""
     )
+    ssh_test_import = (
+        " self.modules.nixos.system-ssh-test" if username == "den" else ""
+    )
     home_option = " homeManager = true;" if home_manager else ""
     shell_line = (
         "          shell = pkgs.{};".format(shell)
@@ -661,7 +664,7 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
 
   flake.modules.nixos.users = {{ pkgs, ... }}: {{
 
-    imports = [{home_import} ];
+    imports = [{home_import}{ssh_test_import} ];
 
     config = {{
       /* @option widget = "users"; label = "Accounts";{home_option} */
@@ -690,6 +693,7 @@ def user_module(username, fullname, hashed_password, shell, version, home_manage
         shell_line=shell_line,
         version=version,
         home_import=home_import,
+        ssh_test_import=ssh_test_import,
         home_option=home_option,
         home_block=home_block,
     )
@@ -994,6 +998,11 @@ def configure_template(
         interactive=False,
         fallback_rel="modules/00-user.nix",
     )
+    if username == "den":
+        source = os.path.join(clone, "modules/07-system", "_00-ssh-test.nix")
+        target = os.path.join(clone, "modules/07-system", "00-ssh-test.nix")
+        if os.path.exists(source) and not os.path.exists(target):
+            os.rename(source, target)
     flake_structure.ensure_host(
         clone,
         hostname,
